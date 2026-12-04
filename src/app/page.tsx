@@ -4,10 +4,11 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   BookOpen, FileText, Calendar, CheckCircle2, GraduationCap, Sparkles,
   Send, Plus, Download, Palette, Menu, X, FolderOpen, Trash2,
-  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud, Globe, ExternalLink
+  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud, Globe, ExternalLink, Upload
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { extractTextFromFile } from "@/lib/fileParser";
 
 type ThemeKey = "sage" | "dark" | "pink" | "lavender";
 type TabKey = "fuentes" | "planificacion" | "evaluacion" | "portafolio";
@@ -75,7 +76,7 @@ const INITIAL_WORKSPACES: Workspace[] = [
   }
 ];
 
-export default function ParvuLabPage() {
+export default function AuroraLabsPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
@@ -99,10 +100,12 @@ export default function ParvuLabPage() {
   const [docTitle, setDocTitle] = useState("");
   const [docContent, setDocContent] = useState("");
   const [showDocForm, setShowDocForm] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>([
-    { role: "assistant", text: "Hola. Ya estoy conectado a ParvuLab AI con tus fuentes sincronizadas y acceso a Búsqueda Web de Google. Pregúntame sobre tus documentos o cualquier tema pedagógico y normativo abierto." }
+    { role: "assistant", text: "Hola. Ya estoy conectado a Aurora Labs AI con tus fuentes sincronizadas (PDF, Excel, Word, PowerPoint y apuntes) y acceso a Búsqueda Web de Google. Pregúntame sobre tus documentos o cualquier tema pedagógico abierto." }
   ]);
   const [loadingChat, setLoadingChat] = useState(false);
 
@@ -406,7 +409,7 @@ export default function ParvuLabPage() {
   const handleAddSource = async () => {
     if (!docTitle.trim() || !docContent.trim() || !session?.user?.id) return;
     const titleVal = docTitle.trim();
-    const contentVal = docContent.trim();
+    const contentVal = docContent.trim().slice(0, 50000);
     setDocTitle("");
     setDocContent("");
     setShowDocForm(false);
@@ -429,36 +432,69 @@ export default function ParvuLabPage() {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !session?.user?.id) return;
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0 || !session?.user?.id) return;
+
     const userId = session.user.id;
     const wsId = currentWs.id;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const text = typeof reader.result === "string" ? reader.result : "";
-      if (text) {
-        const sliced = text.slice(0, 15000);
+    setUploadingFile(true);
+    setUploadNotice(null);
+
+    let loadedCount = 0;
+    let truncatedAny = false;
+    const errors: string[] = [];
+
+    for (const file of files) {
+      try {
+        const parsed = await extractTextFromFile(file);
+        if (parsed.truncated) truncatedAny = true;
+
         const { data, error } = await supabase
           .from("sources")
           .insert({
             workspace_id: wsId,
             user_id: userId,
             title: file.name,
-            category: "Archivo",
-            content: sliced
+            category: parsed.category,
+            content: parsed.text
           })
           .select("id, title, category, content")
           .single();
 
-        if (!error && data) {
-          const newDoc: SourceDoc = { id: data.id, title: data.title, content: data.content, tag: data.category || "Archivo" };
-          setWorkspaces((prev) => prev.map((w) => (w.id === wsId ? { ...w, sources: [newDoc, ...w.sources] } : w)));
+        if (error) throw new Error(error.message);
+
+        if (data) {
+          const newDoc: SourceDoc = {
+            id: data.id,
+            title: data.title,
+            content: data.content,
+            tag: data.category || parsed.category
+          };
+          setWorkspaces((prev) =>
+            prev.map((w) => (w.id === wsId ? { ...w, sources: [newDoc, ...w.sources] } : w))
+          );
+          loadedCount++;
         }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : `Error con ${file.name}`;
+        errors.push(msg);
       }
-    };
-    reader.readAsText(file);
+    }
+
+    setUploadingFile(false);
     e.target.value = "";
+
+    if (errors.length > 0) {
+      setUploadNotice({ type: "err", text: errors.join(" | ") });
+    } else if (loadedCount > 0) {
+      setUploadNotice({
+        type: "ok",
+        text: truncatedAny
+          ? `${loadedCount} archivo(s) guardado(s) (recortado a 50.000 caracteres para optimizar cuota IA).`
+          : `${loadedCount} archivo(s) cargado(s) y sincronizado(s) en la nube.`
+      });
+    }
   };
 
   const handleDeleteSource = async (docId: string) => {
@@ -561,7 +597,7 @@ export default function ParvuLabPage() {
       <div style={{ backgroundColor: t.bg, color: t.text }} className="min-h-screen flex items-center justify-center">
         <div className="flex items-center gap-2.5 text-sm font-medium">
           <Loader2 className="w-5 h-5 animate-spin" style={{ color: t.primary }} />
-          <span>Verificando sesión segura en ParvuLab AI...</span>
+          <span>Verificando sesión segura en Aurora Labs AI...</span>
         </div>
       </div>
     );
@@ -581,7 +617,7 @@ export default function ParvuLabPage() {
                 <GraduationCap className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="font-bold text-lg leading-tight">ParvuLab AI</h1>
+                <h1 className="font-bold text-lg leading-tight">Aurora Labs AI</h1>
                 <p style={{ color: t.muted }} className="text-xs">Acceso Privado · Educación Parvularia Chile</p>
               </div>
             </div>
@@ -615,7 +651,7 @@ export default function ParvuLabPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="educadora@parvulab.cl"
+                    placeholder="educadora@auroralabs.cl"
                     style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }}
                     className="w-full pl-9 pr-3 py-2 rounded-xl border text-xs outline-none"
                   />
@@ -665,7 +701,7 @@ export default function ParvuLabPage() {
         </div>
 
         <p style={{ color: t.muted }} className="text-center text-[11px]">
-          Protegido con Supabase Auth + Row Level Security · Sincronización PC e iPhone
+          Aurora Labs AI · Protegido con Supabase Auth + RLS · Sincronización PC e iPhone
         </p>
       </div>
     );
@@ -682,7 +718,7 @@ export default function ParvuLabPage() {
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="font-bold text-base leading-tight">ParvuLab AI</h1>
+                <h1 className="font-bold text-base leading-tight">Aurora Labs AI</h1>
                 <p style={{ color: t.muted }} className="text-[11px]">Educación Parvularia · Chile</p>
               </div>
             </div>
@@ -805,16 +841,47 @@ export default function ParvuLabPage() {
           {activeTab === "fuentes" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold">Fuentes del Espacio ({currentWs.sources.length})</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Fuentes ({currentWs.sources.length})</h3>
                   <div className="flex gap-1.5">
-                    <input ref={fileInputRef} type="file" accept=".txt,.md,.csv,.json" onChange={handleFileUpload} className="hidden" />
-                    <button type="button" onClick={() => fileInputRef.current?.click()} style={{ backgroundColor: t.card, borderColor: t.border, color: t.text }} className="px-2.5 py-1.5 rounded-lg border text-xs font-medium hover:opacity-85">Subir .txt</button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept=".pdf,.xlsx,.xls,.xlsm,.xlsb,.ods,.csv,.docx,.doc,.pptx,.txt,.md,.json"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingFile}
+                      onClick={() => fileInputRef.current?.click()}
+                      style={{ backgroundColor: t.card, borderColor: t.border, color: t.text }}
+                      className="px-2.5 py-1.5 rounded-lg border text-xs font-medium hover:opacity-85 flex items-center gap-1.5 disabled:opacity-50"
+                      title="Soporta PDF, Excel (.xlsx/.xls/.csv), Word (.docx), PowerPoint (.pptx) y texto"
+                    >
+                      {uploadingFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" style={{ color: t.primary }} />}
+                      <span>{uploadingFile ? "Leyendo..." : "Subir Archivo"}</span>
+                    </button>
                     <button type="button" onClick={() => setShowDocForm(!showDocForm)} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
-                      <Plus className="w-3.5 h-3.5" /> Pegar Apunte
+                      <Plus className="w-3.5 h-3.5" /> Apunte
                     </button>
                   </div>
                 </div>
+                <p style={{ color: t.muted }} className="text-[11px]">
+                  Formatos: PDF, Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx) y texto.
+                </p>
+                {uploadNotice && (
+                  <div
+                    style={uploadNotice.type === "ok" ? { backgroundColor: t.soft, color: t.primary, borderColor: t.border } : undefined}
+                    className={`p-2.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 ${uploadNotice.type === "err" ? "bg-red-500/10 border-red-500/30 text-red-600 dark:text-red-400" : ""}`}
+                  >
+                    <span>{uploadNotice.text}</span>
+                    <button type="button" onClick={() => setUploadNotice(null)} className="opacity-70 hover:opacity-100">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
                 {showDocForm && (
                   <div style={{ backgroundColor: t.card, borderColor: t.border }} className="p-3.5 rounded-xl border space-y-2.5">
                     <input type="text" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} placeholder="Título (ej: Diagnóstico Fonoaudiológico)" style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="w-full px-3 py-2 rounded-lg border text-xs outline-none" />
@@ -829,11 +896,11 @@ export default function ParvuLabPage() {
                   {currentWs.sources.map((src) => (
                     <div key={src.id} style={{ backgroundColor: t.card, borderColor: t.border }} className="p-3.5 rounded-xl border space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <span style={{ backgroundColor: t.soft, color: t.primary }} className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold mb-1">{src.tag}</span>
-                          <h4 className="text-xs font-bold">{src.title}</h4>
+                          <h4 className="text-xs font-bold break-words">{src.title}</h4>
                         </div>
-                        <button type="button" onClick={() => handleDeleteSource(src.id)} style={{ color: t.muted }} className="p-1 hover:text-red-500" title="Eliminar fuente">
+                        <button type="button" onClick={() => handleDeleteSource(src.id)} style={{ color: t.muted }} className="p-1 hover:text-red-500 shrink-0" title="Eliminar fuente">
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -847,7 +914,7 @@ export default function ParvuLabPage() {
                 <div style={{ borderColor: t.border }} className="p-3.5 border-b flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Bot className="w-4 h-4" style={{ color: t.primary }} />
-                    <span className="text-xs font-bold">Asistente Pedagógico (Fuentes + Búsqueda Web)</span>
+                    <span className="text-xs font-bold">Asistente Pedagógico Aurora Labs (Fuentes + Web)</span>
                   </div>
                   <span style={{ color: t.muted }} className="text-[10px]">
                     {webSearchEnabled ? "Web activa" : "Solo archivos"}
@@ -879,7 +946,7 @@ export default function ParvuLabPage() {
                   )}
                 </div>
                 <div style={{ borderColor: t.border }} className="p-3 border-t flex gap-2">
-                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSendChat()} placeholder="Pregunta sobre tus documentos o busca en Google..." style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none" />
+                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSendChat()} placeholder="Pregunta sobre tus PDF/Excel/Word/PPTX o busca en Google..." style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none" />
                   <button type="button" onClick={handleSendChat} disabled={loadingChat} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">
                     <Send className="w-3.5 h-3.5" /> Enviar
                   </button>

@@ -1,1 +1,19 @@
-﻿import type { Metadata } from "next"; import "./globals.css"; export const metadata: Metadata = { title: "ParvuLab AI | Educacion Parvularia", description: "Espacio de trabajo inteligente para Educacion Parvularia" }; export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return (<html lang="es" suppressHydrationWarning><body suppressHydrationWarning className="antialiased">{children}</body></html>); }
+import type { Metadata } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Aurora Labs AI — Plataforma Pedagógica Inteligente",
+  description: "Espacio de trabajo inteligente con IA y Búsqueda Web para Educación Parvularia en Chile (BCEP, MBE EP, DUA y APA 7)."
+};
+
+export default function RootLayout({
+  children
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="es">
+      <body className="antialiased">{children}</body>
+    </html>
+  );
+}
