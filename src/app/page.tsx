@@ -1288,7 +1288,7 @@ export default function AuroraLabsPage() {
                 <div style={{ borderColor: t.border }} className="p-3.5 border-b flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Bot className="w-4 h-4 shrink-0" style={{ color: t.primary }} />
-                    <span className="text-xs font-bold truncate">Asistente Pedagógico Aurora Labs</span>
+                    <span className="text-xs font-bold truncate">Aurora</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span style={{ color: t.muted }} className="text-[10px] hidden sm:inline">
