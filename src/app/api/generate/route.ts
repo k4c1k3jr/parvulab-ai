@@ -14,6 +14,11 @@ interface TavilyResult {
   content?: string;
 }
 
+interface HistoryItem {
+  role: "user" | "assistant";
+  text: string;
+}
+
 async function searchTavily(query: string, apiKey: string): Promise<{ contextBlock: string; sources: WebSource[] }> {
   try {
     const cleanQuery = query.replace(/\s+/g, " ").trim().slice(0, 380);
@@ -81,7 +86,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Falta configurar GEMINI_API_KEY en el servidor." }, { status: 400 });
     }
 
-    const { moduleType, prompt, context, useWebSearch = false } = await req.json();
+    const { moduleType, prompt, context, useWebSearch = false, history = [] } = await req.json();
 
     let webContext = "";
     let webSources: WebSource[] = [];
@@ -96,7 +101,16 @@ export async function POST(req: Request) {
     const sections: string[] = [];
     if (context) sections.push(`FUENTES DEL ESPACIO DE TRABAJO:\n${context}`);
     if (webContext) sections.push(`RESULTADOS DE BÚSQUEDA WEB EN VIVO (TAVILY):\n${webContext}`);
-    sections.push(`SOLICITUD:\n${prompt}`);
+
+    const recentHistory: HistoryItem[] = Array.isArray(history) ? history.slice(-8) : [];
+    if (recentHistory.length > 0) {
+      const historyBlock = recentHistory
+        .map((m) => `${m.role === "user" ? "Usuaria" : "Asistente"}: ${m.text}`)
+        .join("\n\n");
+      sections.push(`HISTORIAL RECIENTE DE LA CONVERSACIÓN:\n${historyBlock}`);
+    }
+
+    sections.push(`SOLICITUD ACTUAL:\n${prompt}`);
 
     const systemInstruction = SYSTEM_PROMPTS[moduleType] || SYSTEM_PROMPTS.chat;
     const ai = new GoogleGenAI({ vertexai: false, apiKey: geminiKey });

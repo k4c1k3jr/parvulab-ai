@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   BookOpen, FileText, Calendar, CheckCircle2, GraduationCap, Sparkles,
   Send, Plus, Download, Palette, Menu, X, FolderOpen, Trash2,
-  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud, Globe, ExternalLink, Upload
+  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud, Globe, ExternalLink, Upload, RotateCcw
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
@@ -33,10 +33,16 @@ interface WebSource {
 }
 
 interface ChatMsg {
+  id?: string;
   role: "user" | "assistant";
   text: string;
   webSources?: WebSource[];
 }
+
+const WELCOME_MSG: ChatMsg = {
+  role: "assistant",
+  text: "Hola. Ya estoy conectado a Aurora Labs AI con tus fuentes sincronizadas (PDF, Excel, Word, PowerPoint y apuntes) y acceso a Búsqueda Web Tavily. Pregúntame sobre tus documentos o cualquier tema pedagógico abierto."
+};
 
 const THEMES: Record<ThemeKey, {
   label: string; swatch: string; bg: string; sidebar: string; card: string;
@@ -104,10 +110,9 @@ export default function AuroraLabsPage() {
   const [uploadNotice, setUploadNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [chatInput, setChatInput] = useState("");
-  const [messages, setMessages] = useState<ChatMsg[]>([
-    { role: "assistant", text: "Hola. Ya estoy conectado a Aurora Labs AI con tus fuentes sincronizadas (PDF, Excel, Word, PowerPoint y apuntes) y acceso a Búsqueda Web de Google. Pregúntame sobre tus documentos o cualquier tema pedagógico abierto." }
-  ]);
+  const [messages, setMessages] = useState<ChatMsg[]>([WELCOME_MSG]);
   const [loadingChat, setLoadingChat] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const [nivel, setNivel] = useState("NT1 (Pre-Kínder)");
   const [ambito, setAmbito] = useState("Comunicación Integral");
@@ -129,6 +134,7 @@ export default function AuroraLabsPage() {
   const [loadingPort, setLoadingPort] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("parvulab_theme") as ThemeKey | null;
@@ -246,6 +252,55 @@ export default function AuroraLabsPage() {
     }
   }, [session?.user?.id, loadCloudData]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchChatHistory() {
+      if (!session?.user?.id || !activeWsId || activeWsId.startsWith("ws-")) {
+        setMessages([WELCOME_MSG]);
+        return;
+      }
+      setLoadingHistory(true);
+      try {
+        const { data, error } = await supabase
+          .from("chat_messages")
+          .select("id, role, content, web_sources")
+          .eq("workspace_id", activeWsId)
+          .order("created_at", { ascending: true });
+
+        if (cancelled) return;
+        if (error) {
+          console.warn("Aviso historial chat:", error.message);
+          setMessages([WELCOME_MSG]);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          const loaded: ChatMsg[] = data.map((row) => ({
+            id: row.id,
+            role: row.role === "user" ? "user" : "assistant",
+            text: row.content,
+            webSources: Array.isArray(row.web_sources) ? (row.web_sources as WebSource[]) : []
+          }));
+          setMessages(loaded);
+        } else {
+          setMessages([WELCOME_MSG]);
+        }
+      } finally {
+        if (!cancelled) setLoadingHistory(false);
+      }
+    }
+
+    fetchChatHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWsId, session?.user?.id]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loadingChat]);
+
   const changeTheme = (tKey: ThemeKey) => {
     setTheme(tKey);
     localStorage.setItem("parvulab_theme", tKey);
@@ -306,6 +361,7 @@ export default function AuroraLabsPage() {
     await supabase.auth.signOut();
     setWorkspaces(INITIAL_WORKSPACES);
     setActiveWsId("ws-practica");
+    setMessages([WELCOME_MSG]);
     setMobileMenu(false);
   };
 
@@ -315,9 +371,18 @@ export default function AuroraLabsPage() {
   const getContextString = () =>
     currentWs.sources.map((s) => `--- FUENTE: ${s.title} (${s.tag}) ---\n${s.content}`).join("\n\n");
 
-  const callAI = async (moduleType: string, prompt: string): Promise<{ text: string; webSources: WebSource[] }> => {
+  const callAI = async (
+    moduleType: string,
+    prompt: string,
+    history?: ChatMsg[]
+  ): Promise<{ text: string; webSources: WebSource[] }> => {
     const { data: { session: freshSession } } = await supabase.auth.getSession();
     const token = freshSession?.access_token || session?.access_token || "";
+    const cleanHistory = (history || [])
+      .filter((m) => m.id || m.role === "user")
+      .slice(-8)
+      .map((m) => ({ role: m.role, text: m.text }));
+
     const res = await fetch("/api/generate", {
       method: "POST",
       headers: {
@@ -328,7 +393,8 @@ export default function AuroraLabsPage() {
         moduleType,
         prompt,
         context: getContextString(),
-        useWebSearch: webSearchEnabled
+        useWebSearch: webSearchEnabled,
+        history: cleanHistory
       })
     });
     const data = await res.json();
@@ -342,19 +408,59 @@ export default function AuroraLabsPage() {
   };
 
   const handleSendChat = async () => {
-    if (!chatInput.trim() || loadingChat) return;
+    if (!chatInput.trim() || loadingChat || !session?.user?.id) return;
     const question = chatInput.trim();
+    const wsId = currentWs.id;
+    const userId = session.user.id;
+    const historySnapshot = [...messages];
+
     setChatInput("");
     setMessages((prev) => [...prev, { role: "user", text: question }]);
     setLoadingChat(true);
+
+    if (!wsId.startsWith("ws-")) {
+      supabase
+        .from("chat_messages")
+        .insert({ workspace_id: wsId, user_id: userId, role: "user", content: question })
+        .then(({ error }) => {
+          if (error) console.warn("No se guardó mensaje de usuario:", error.message);
+        });
+    }
+
     try {
-      const { text, webSources } = await callAI("chat", question);
-      setMessages((prev) => [...prev, { role: "assistant", text, webSources }]);
+      const { text, webSources } = await callAI("chat", question, historySnapshot);
+      let savedId: string | undefined;
+
+      if (!wsId.startsWith("ws-")) {
+        const { data: savedRow } = await supabase
+          .from("chat_messages")
+          .insert({
+            workspace_id: wsId,
+            user_id: userId,
+            role: "assistant",
+            content: text,
+            web_sources: webSources
+          })
+          .select("id")
+          .single();
+        savedId = savedRow?.id;
+      }
+
+      setMessages((prev) => [...prev, { id: savedId, role: "assistant", text, webSources }]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error de conexión";
       setMessages((prev) => [...prev, { role: "assistant", text: `Aviso del servidor: ${msg}` }]);
     } finally {
       setLoadingChat(false);
+    }
+  };
+
+  const handleClearChat = async () => {
+    if (!session?.user?.id || loadingChat) return;
+    const wsId = currentWs.id;
+    setMessages([WELCOME_MSG]);
+    if (!wsId.startsWith("ws-")) {
+      await supabase.from("chat_messages").delete().eq("workspace_id", wsId);
     }
   };
 
@@ -825,7 +931,7 @@ export default function AuroraLabsPage() {
                 borderColor: webSearchEnabled ? t.primary : t.border
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition"
-              title="Activa o desactiva la búsqueda en Google para complementar tus documentos"
+              title="Activa o desactiva la búsqueda web Tavily en tiempo real"
             >
               <Globe className="w-3.5 h-3.5" />
               <span>{webSearchEnabled ? "Web Tavily: ON" : "Docs + IA"}</span>
@@ -912,41 +1018,61 @@ export default function AuroraLabsPage() {
 
               <div style={{ backgroundColor: t.card, borderColor: t.border }} className="lg:col-span-7 rounded-2xl border flex flex-col h-[540px]">
                 <div style={{ borderColor: t.border }} className="p-3.5 border-b flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Bot className="w-4 h-4" style={{ color: t.primary }} />
-                    <span className="text-xs font-bold">Asistente Pedagógico Aurora Labs (Fuentes + Web)</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Bot className="w-4 h-4 shrink-0" style={{ color: t.primary }} />
+                    <span className="text-xs font-bold truncate">Asistente Pedagógico Aurora Labs</span>
                   </div>
-                  <span style={{ color: t.muted }} className="text-[10px]">
-                    {webSearchEnabled ? "Web Tavily activa" : "Docs + IA"}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span style={{ color: t.muted }} className="text-[10px] hidden sm:inline">
+                      {webSearchEnabled ? "Web Tavily activa" : "Historial guardado"}
+                    </span>
+                    {messages.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={handleClearChat}
+                        style={{ color: t.muted, borderColor: t.border }}
+                        className="px-2 py-1 rounded-lg border text-[10px] font-medium flex items-center gap-1 hover:opacity-80"
+                        title="Vaciar historial de este espacio de trabajo"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Limpiar
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex-1 p-4 overflow-y-auto space-y-3">
-                  {messages.map((m, idx) => (
-                    <div key={idx} className={`flex gap-2.5 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                      {m.role === "assistant" && (
-                        <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
-                          <Bot className="w-4 h-4" />
-                        </div>
-                      )}
-                      <div style={{ backgroundColor: m.role === "user" ? t.primary : t.sidebar, color: m.role === "user" ? t.primaryText : t.text }} className="max-w-[84%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
-                        <div>{m.text}</div>
-                        {m.role === "assistant" && <WebSourcesList sources={m.webSources} />}
-                      </div>
-                      {m.role === "user" && (
-                        <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
-                          <User className="w-4 h-4" />
-                        </div>
-                      )}
+                  {loadingHistory ? (
+                    <div style={{ color: t.muted }} className="flex items-center gap-2 text-xs">
+                      <Loader2 className="w-4 h-4 animate-spin" /> Recuperando historial de conversación...
                     </div>
-                  ))}
+                  ) : (
+                    messages.map((m, idx) => (
+                      <div key={m.id || idx} className={`flex gap-2.5 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                        {m.role === "assistant" && (
+                          <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
+                            <Bot className="w-4 h-4" />
+                          </div>
+                        )}
+                        <div style={{ backgroundColor: m.role === "user" ? t.primary : t.sidebar, color: m.role === "user" ? t.primaryText : t.text }} className="max-w-[84%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
+                          <div>{m.text}</div>
+                          {m.role === "assistant" && <WebSourcesList sources={m.webSources} />}
+                        </div>
+                        {m.role === "user" && (
+                          <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
+                            <User className="w-4 h-4" />
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
                   {loadingChat && (
                     <div style={{ color: t.muted }} className="flex items-center gap-2 text-xs">
-                      <Loader2 className="w-4 h-4 animate-spin" /> {webSearchEnabled ? "Buscando en internet (Tavily) y analizando fuentes..." : "Analizando fuentes con Gemini..."}
+                      <Loader2 className="w-4 h-4 animate-spin" /> {webSearchEnabled ? "Buscando en internet (Tavily) y analizando fuentes..." : "Analizando fuentes e historial con Gemini..."}
                     </div>
                   )}
+                  <div ref={chatEndRef} />
                 </div>
                 <div style={{ borderColor: t.border }} className="p-3 border-t flex gap-2">
-                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSendChat()} placeholder="Pregunta sobre tus PDF/Excel/Word/PPTX o activa Web Tavily..." style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none" />
+                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSendChat()} placeholder="Continúa el hilo o pregunta sobre tus archivos..." style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none" />
                   <button type="button" onClick={handleSendChat} disabled={loadingChat} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">
                     <Send className="w-3.5 h-3.5" /> Enviar
                   </button>
