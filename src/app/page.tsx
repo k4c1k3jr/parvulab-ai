@@ -88,7 +88,7 @@ export default function AuroraLabsPage() {
   const [syncingCloud, setSyncingCloud] = useState(false);
 
   const [theme, setTheme] = useState<ThemeKey>("sage");
-  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(true);
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
   const [themeOpenHeader, setThemeOpenHeader] = useState(false);
   const [themeOpenSide, setThemeOpenSide] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -136,8 +136,8 @@ export default function AuroraLabsPage() {
       setTheme(savedTheme);
     }
     const savedWeb = localStorage.getItem("parvulab_web_search");
-    if (savedWeb === "false") {
-      setWebSearchEnabled(false);
+    if (savedWeb === "true") {
+      setWebSearchEnabled(true);
     }
 
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {

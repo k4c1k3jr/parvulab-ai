@@ -31,22 +31,56 @@ export async function POST(req: Request) {
     }
 
     const ai = new GoogleGenAI({ vertexai: false, apiKey: key });
-    const { moduleType, prompt, context, useWebSearch = true } = await req.json();
+    const { moduleType, prompt, context, useWebSearch = false } = await req.json();
 
     const systemInstruction = SYSTEM_PROMPTS[moduleType] || SYSTEM_PROMPTS.chat;
     const fullPrompt = context
       ? `FUENTES DEL ESPACIO DE TRABAJO:\n${context}\n\nSOLICITUD:\n${prompt}`
       : prompt;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: fullPrompt,
-      config: {
-        systemInstruction,
-        temperature: 0.4,
-        ...(useWebSearch ? { tools: [{ googleSearch: {} }] } : {})
+    const attempts: Array<{ model: string; web: boolean }> = useWebSearch
+      ? [
+          { model: "gemini-3.5-flash-lite", web: true },
+          { model: "gemini-3.5-flash-lite", web: false },
+          { model: "gemini-3.8-flash", web: false }
+        ]
+      : [
+          { model: "gemini-3.5-flash-lite", web: false },
+          { model: "gemini-3.8-flash", web: false }
+        ];
+
+    let response = null;
+    let lastError: unknown = null;
+
+    for (const attempt of attempts) {
+      try {
+        response = await ai.models.generateContent({
+          model: attempt.model,
+          contents: fullPrompt,
+          config: {
+            systemInstruction,
+            ...(attempt.web ? { tools: [{ googleSearch: {} }] } : {})
+          }
+        });
+        if (response) break;
+      } catch (err) {
+        lastError = err;
       }
-    });
+    }
+
+    if (!response) {
+      const rawMsg = lastError instanceof Error ? lastError.message : "Error al consultar Gemini.";
+      if (rawMsg.includes("429") || rawMsg.includes("RESOURCE_EXHAUSTED") || rawMsg.includes("quota")) {
+        return NextResponse.json(
+          {
+            error:
+              "Límite temporal de peticiones por minuto alcanzado en Google AI Studio (Error 429). Espera 60 segundos e intenta nuevamente."
+          },
+          { status: 429 }
+        );
+      }
+      return NextResponse.json({ error: rawMsg }, { status: 500 });
+    }
 
     const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
     const webSources: WebSource[] = chunks
