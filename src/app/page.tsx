@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   BookOpen, FileText, Calendar, CheckCircle2, GraduationCap, Sparkles,
   Send, Plus, Download, Palette, Menu, X, FolderOpen, Trash2,
-  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud
+  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud, Globe, ExternalLink
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
@@ -26,9 +26,15 @@ interface Workspace {
   sources: SourceDoc[];
 }
 
+interface WebSource {
+  title: string;
+  uri: string;
+}
+
 interface ChatMsg {
   role: "user" | "assistant";
   text: string;
+  webSources?: WebSource[];
 }
 
 const THEMES: Record<ThemeKey, {
@@ -81,6 +87,7 @@ export default function ParvuLabPage() {
   const [syncingCloud, setSyncingCloud] = useState(false);
 
   const [theme, setTheme] = useState<ThemeKey>("sage");
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(true);
   const [themeOpenHeader, setThemeOpenHeader] = useState(false);
   const [themeOpenSide, setThemeOpenSide] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -95,7 +102,7 @@ export default function ParvuLabPage() {
 
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>([
-    { role: "assistant", text: "Hola. Ya estoy conectado al servidor seguro de ParvuLab AI con tus fuentes sincronizadas. Pregúntame sobre tus documentos o selecciona un módulo a la izquierda." }
+    { role: "assistant", text: "Hola. Ya estoy conectado a ParvuLab AI con tus fuentes sincronizadas y acceso a Búsqueda Web de Google. Pregúntame sobre tus documentos o cualquier tema pedagógico y normativo abierto." }
   ]);
   const [loadingChat, setLoadingChat] = useState(false);
 
@@ -104,15 +111,18 @@ export default function ParvuLabPage() {
   const [nucleo, setNucleo] = useState("Lenguaje Verbal");
   const [oaDetalle, setOaDetalle] = useState("OA 3: Descubrir en contextos lúdicos atributos fonológicos de palabras conocidas (segmentación silábica).");
   const [planOutput, setPlanOutput] = useState("");
+  const [planSources, setPlanSources] = useState<WebSource[]>([]);
   const [loadingPlan, setLoadingPlan] = useState(false);
 
   const [evalInput, setEvalInput] = useState("Observación niño M.R. (4 años, 5 meses): Durante el rincón de lectura identificó las sílabas de su nombre dando palmadas y ayudó a una compañera a ordenar las tarjetas de animales por tamaño.");
   const [evalOutput, setEvalOutput] = useState("");
+  const [evalSources, setEvalSources] = useState<WebSource[]>([]);
   const [loadingEval, setLoadingEval] = useState(false);
 
   const [portTipo, setPortTipo] = useState("Reflexión Pedagógica Portafolio (MBE EP)");
   const [portInput, setPortInput] = useState("Durante la experiencia de exploración sensorial observé que los niños mantuvieron mayor concentración al incorporar apoyos visuales de anticipación (DUA). Vincular esto con el Dominio B del MBE EP.");
   const [portOutput, setPortOutput] = useState("");
+  const [portSources, setPortSources] = useState<WebSource[]>([]);
   const [loadingPort, setLoadingPort] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -121,6 +131,10 @@ export default function ParvuLabPage() {
     const savedTheme = localStorage.getItem("parvulab_theme") as ThemeKey | null;
     if (savedTheme && THEMES[savedTheme]) {
       setTheme(savedTheme);
+    }
+    const savedWeb = localStorage.getItem("parvulab_web_search");
+    if (savedWeb === "false") {
+      setWebSearchEnabled(false);
     }
 
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
@@ -136,7 +150,6 @@ export default function ParvuLabPage() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Sincroniza espacios de trabajo y fuentes desde PostgreSQL (Supabase)
   const loadCloudData = useCallback(async (userId: string) => {
     setSyncingCloud(true);
     try {
@@ -217,7 +230,8 @@ export default function ParvuLabPage() {
       setWorkspaces(mapped);
       setActiveWsId((prev) => (mapped.some((m) => m.id === prev) ? prev : mapped[0].id));
     } catch (err) {
-      const detail = (err && typeof err === "object" && "message" in err) ? String((err as { message: unknown }).message) : JSON.stringify(err); console.warn("Aviso Supabase:", detail);
+      const detail = (err && typeof err === "object" && "message" in err) ? String((err as { message: unknown }).message) : JSON.stringify(err);
+      console.warn("Aviso Supabase:", detail);
     } finally {
       setSyncingCloud(false);
     }
@@ -234,6 +248,14 @@ export default function ParvuLabPage() {
     localStorage.setItem("parvulab_theme", tKey);
     setThemeOpenHeader(false);
     setThemeOpenSide(false);
+  };
+
+  const toggleWebSearch = () => {
+    setWebSearchEnabled((prev) => {
+      const next = !prev;
+      localStorage.setItem("parvulab_web_search", String(next));
+      return next;
+    });
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -290,7 +312,7 @@ export default function ParvuLabPage() {
   const getContextString = () =>
     currentWs.sources.map((s) => `--- FUENTE: ${s.title} (${s.tag}) ---\n${s.content}`).join("\n\n");
 
-  const callAI = async (moduleType: string, prompt: string): Promise<string> => {
+  const callAI = async (moduleType: string, prompt: string): Promise<{ text: string; webSources: WebSource[] }> => {
     const { data: { session: freshSession } } = await supabase.auth.getSession();
     const token = freshSession?.access_token || session?.access_token || "";
     const res = await fetch("/api/generate", {
@@ -299,13 +321,21 @@ export default function ParvuLabPage() {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${token}`
       },
-      body: JSON.stringify({ moduleType, prompt, context: getContextString() })
+      body: JSON.stringify({
+        moduleType,
+        prompt,
+        context: getContextString(),
+        useWebSearch: webSearchEnabled
+      })
     });
     const data = await res.json();
     if (!res.ok || data.error) {
       throw new Error(data.error || "No se pudo conectar con Gemini.");
     }
-    return data.text || "";
+    return {
+      text: data.text || "",
+      webSources: Array.isArray(data.webSources) ? data.webSources : []
+    };
   };
 
   const handleSendChat = async () => {
@@ -315,8 +345,8 @@ export default function ParvuLabPage() {
     setMessages((prev) => [...prev, { role: "user", text: question }]);
     setLoadingChat(true);
     try {
-      const reply = await callAI("chat", question);
-      setMessages((prev) => [...prev, { role: "assistant", text: reply }]);
+      const { text, webSources } = await callAI("chat", question);
+      setMessages((prev) => [...prev, { role: "assistant", text, webSources }]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error de conexión";
       setMessages((prev) => [...prev, { role: "assistant", text: `Aviso del servidor: ${msg}` }]);
@@ -327,10 +357,12 @@ export default function ParvuLabPage() {
 
   const handleGeneratePlan = async () => {
     setLoadingPlan(true);
+    setPlanSources([]);
     try {
-      const prompt = `Genera una planificación pedagógica completa y detallada para Educación Parvularia en Chile con los siguientes parámetros:\n- Nivel: ${nivel}\n- Ámbito: ${ambito}\n- Núcleo: ${nucleo}\n- Objetivo de Aprendizaje (OA): ${oaDetalle}\nArticula con el diagnóstico y fuentes del espacio de trabajo.`;
-      const reply = await callAI("planificacion", prompt);
-      setPlanOutput(reply);
+      const prompt = `Genera una planificación pedagógica completa y detallada para Educación Parvularia en Chile con los siguientes parámetros:\n- Nivel: ${nivel}\n- Ámbito: ${ambito}\n- Núcleo: ${nucleo}\n- Objetivo de Aprendizaje (OA): ${oaDetalle}\nArticula con el diagnóstico y fuentes del espacio de trabajo y enriquece con orientaciones didácticas BCEP/DUA.`;
+      const { text, webSources } = await callAI("planificacion", prompt);
+      setPlanOutput(text);
+      setPlanSources(webSources);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al generar";
       setPlanOutput(`Error: ${msg}`);
@@ -341,10 +373,12 @@ export default function ParvuLabPage() {
 
   const handleGenerateEval = async () => {
     setLoadingEval(true);
+    setEvalSources([]);
     try {
       const prompt = `Analiza los siguientes registros de observación/evaluación y redacta: 1) Análisis Técnico Pedagógico Grupal por núcleo BCEP, y 2) Informe al Hogar cercano y empático centrado en fortalezas con sugerencia lúdica para la familia:\n\n${evalInput}`;
-      const reply = await callAI("evaluacion", prompt);
-      setEvalOutput(reply);
+      const { text, webSources } = await callAI("evaluacion", prompt);
+      setEvalOutput(text);
+      setEvalSources(webSources);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al generar";
       setEvalOutput(`Error: ${msg}`);
@@ -355,10 +389,12 @@ export default function ParvuLabPage() {
 
   const handleGeneratePortafolio = async () => {
     setLoadingPort(true);
+    setPortSources([]);
     try {
-      const prompt = `Tipo de documento requerido: ${portTipo}.\nEvidencia o tema base:\n${portInput}\n\nRedacta el texto académico fundamentado en las fuentes activas, BCEP y MBE EP, incluyendo citas y referencias en formato APA 7.`;
-      const reply = await callAI("portafolio", prompt);
-      setPortOutput(reply);
+      const prompt = `Tipo de documento requerido: ${portTipo}.\nEvidencia o tema base:\n${portInput}\n\nRedacta el texto académico fundamentado en las fuentes activas, BCEP, MBE EP y literatura actualizada, incluyendo citas y referencias en formato APA 7.`;
+      const { text, webSources } = await callAI("portafolio", prompt);
+      setPortOutput(text);
+      setPortSources(webSources);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al generar";
       setPortOutput(`Error: ${msg}`);
@@ -468,11 +504,36 @@ export default function ParvuLabPage() {
     URL.revokeObjectURL(url);
   };
 
+  const WebSourcesList = ({ sources }: { sources?: WebSource[] }) => {
+    if (!sources || sources.length === 0) return null;
+    return (
+      <div style={{ borderColor: t.border }} className="mt-2.5 pt-2 border-t flex flex-wrap items-center gap-1.5">
+        <span style={{ color: t.muted }} className="text-[10px] font-semibold flex items-center gap-1 mr-1">
+          <Globe className="w-3 h-3" style={{ color: t.primary }} /> Fuentes Google:
+        </span>
+        {sources.map((ws, i) => (
+          <a
+            key={i}
+            href={ws.uri}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ backgroundColor: t.soft, color: t.primary }}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium hover:opacity-80 transition max-w-[200px] truncate"
+            title={ws.title}
+          >
+            <span className="truncate">{ws.title}</span>
+            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+          </a>
+        ))}
+      </div>
+    );
+  };
+
   const ThemeMenu = ({ open, setOpen, upward }: { open: boolean; setOpen: (v: boolean) => void; upward?: boolean; }) => (
     <div className="relative">
       <button type="button" onClick={() => setOpen(!open)} style={{ backgroundColor: t.card, color: t.text, borderColor: t.border }} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium hover:opacity-90 transition">
         <Palette className="w-3.5 h-3.5" style={{ color: t.primary }} />
-        <span>Tema visual</span>
+        <span className="hidden sm:inline">Tema visual</span>
         <ChevronDown className="w-3.5 h-3.5 opacity-70" />
       </button>
       {open && (
@@ -718,8 +779,22 @@ export default function ParvuLabPage() {
               <p style={{ color: t.muted }} className="text-[11px] truncate">{currentWs.subtitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span style={{ backgroundColor: t.soft, color: t.primary }} className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleWebSearch}
+              style={{
+                backgroundColor: webSearchEnabled ? t.soft : t.bg,
+                color: webSearchEnabled ? t.primary : t.muted,
+                borderColor: webSearchEnabled ? t.primary : t.border
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition"
+              title="Activa o desactiva la búsqueda en Google para complementar tus documentos"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>{webSearchEnabled ? "Google Web: ON" : "Solo Docs"}</span>
+            </button>
+            <span style={{ backgroundColor: t.soft, color: t.primary }} className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold">
               <Sparkles className="w-3 h-3" /> Gemini 3.5 Flash-Lite
             </span>
             <ThemeMenu open={themeOpenHeader} setOpen={setThemeOpenHeader} upward={false} />
@@ -769,11 +844,14 @@ export default function ParvuLabPage() {
               </div>
 
               <div style={{ backgroundColor: t.card, borderColor: t.border }} className="lg:col-span-7 rounded-2xl border flex flex-col h-[540px]">
-                <div style={{ borderColor: t.border }} className="p-3.5 border-b flex items-center justify-between">
+                <div style={{ borderColor: t.border }} className="p-3.5 border-b flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Bot className="w-4 h-4" style={{ color: t.primary }} />
-                    <span className="text-xs font-bold">Asistente Contextual basado en tus Fuentes</span>
+                    <span className="text-xs font-bold">Asistente Pedagógico (Fuentes + Búsqueda Web)</span>
                   </div>
+                  <span style={{ color: t.muted }} className="text-[10px]">
+                    {webSearchEnabled ? "Web activa" : "Solo archivos"}
+                  </span>
                 </div>
                 <div className="flex-1 p-4 overflow-y-auto space-y-3">
                   {messages.map((m, idx) => (
@@ -783,7 +861,10 @@ export default function ParvuLabPage() {
                           <Bot className="w-4 h-4" />
                         </div>
                       )}
-                      <div style={{ backgroundColor: m.role === "user" ? t.primary : t.sidebar, color: m.role === "user" ? t.primaryText : t.text }} className="max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">{m.text}</div>
+                      <div style={{ backgroundColor: m.role === "user" ? t.primary : t.sidebar, color: m.role === "user" ? t.primaryText : t.text }} className="max-w-[84%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
+                        <div>{m.text}</div>
+                        {m.role === "assistant" && <WebSourcesList sources={m.webSources} />}
+                      </div>
                       {m.role === "user" && (
                         <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
                           <User className="w-4 h-4" />
@@ -793,12 +874,12 @@ export default function ParvuLabPage() {
                   ))}
                   {loadingChat && (
                     <div style={{ color: t.muted }} className="flex items-center gap-2 text-xs">
-                      <Loader2 className="w-4 h-4 animate-spin" /> Analizando fuentes con Gemini...
+                      <Loader2 className="w-4 h-4 animate-spin" /> {webSearchEnabled ? "Consultando fuentes y buscando en Google..." : "Analizando fuentes con Gemini..."}
                     </div>
                   )}
                 </div>
                 <div style={{ borderColor: t.border }} className="p-3 border-t flex gap-2">
-                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSendChat()} placeholder="Pregunta sobre tus documentos..." style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none" />
+                  <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSendChat()} placeholder="Pregunta sobre tus documentos o busca en Google..." style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none" />
                   <button type="button" onClick={handleSendChat} disabled={loadingChat} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50">
                     <Send className="w-3.5 h-3.5" /> Enviar
                   </button>
@@ -856,6 +937,7 @@ export default function ParvuLabPage() {
                 <div style={{ backgroundColor: t.card, borderColor: t.border }} className="p-4 rounded-2xl border space-y-2">
                   <span style={{ color: t.muted }} className="text-[11px] font-semibold">Resultado editable:</span>
                   <textarea rows={16} value={planOutput} onChange={(e) => setPlanOutput(e.target.value)} style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="w-full p-3.5 rounded-xl border text-xs leading-relaxed outline-none" />
+                  <WebSourcesList sources={planSources} />
                 </div>
               )}
             </div>
@@ -882,6 +964,7 @@ export default function ParvuLabPage() {
               {evalOutput && (
                 <div style={{ backgroundColor: t.card, borderColor: t.border }} className="p-4 rounded-2xl border space-y-2">
                   <textarea rows={14} value={evalOutput} onChange={(e) => setEvalOutput(e.target.value)} style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="w-full p-3.5 rounded-xl border text-xs leading-relaxed outline-none" />
+                  <WebSourcesList sources={evalSources} />
                 </div>
               )}
             </div>
@@ -915,6 +998,7 @@ export default function ParvuLabPage() {
               {portOutput && (
                 <div style={{ backgroundColor: t.card, borderColor: t.border }} className="p-4 rounded-2xl border space-y-2">
                   <textarea rows={15} value={portOutput} onChange={(e) => setPortOutput(e.target.value)} style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }} className="w-full p-3.5 rounded-xl border text-xs leading-relaxed outline-none" />
+                  <WebSourcesList sources={portSources} />
                 </div>
               )}
             </div>
