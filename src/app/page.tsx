@@ -4,13 +4,13 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   BookOpen, FileText, Calendar, CheckCircle2, GraduationCap, Sparkles,
   Send, Plus, Download, Palette, Menu, X, FolderOpen, Trash2,
-  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud, Globe, ExternalLink, Upload, RotateCcw
+  Loader2, ChevronDown, Bot, User, Check, LogOut, Lock, Mail, Cloud,
+  Globe, ExternalLink, Upload, RotateCcw, Sun, Moon, Pipette
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { extractTextFromFile } from "@/lib/fileParser";
 
-type ThemeKey = "sage" | "dark" | "pink" | "lavender";
 type TabKey = "fuentes" | "planificacion" | "evaluacion" | "portafolio";
 
 interface SourceDoc {
@@ -39,20 +39,154 @@ interface ChatMsg {
   webSources?: WebSource[];
 }
 
+interface ThemeColors {
+  bg: string;
+  sidebar: string;
+  card: string;
+  text: string;
+  muted: string;
+  primary: string;
+  primaryText: string;
+  border: string;
+  soft: string;
+}
+
+interface ColorPreset {
+  id: string;
+  name: string;
+  lightPrimary: string;
+  darkPrimary: string;
+  hue: number;
+  sat: number;
+}
+
 const WELCOME_MSG: ChatMsg = {
   role: "assistant",
   text: "Hola. Ya estoy conectado a Aurora Labs AI con tus fuentes sincronizadas (PDF, Excel, Word, PowerPoint y apuntes) y acceso a Búsqueda Web Tavily. Pregúntame sobre tus documentos o cualquier tema pedagógico abierto."
 };
 
-const THEMES: Record<ThemeKey, {
-  label: string; swatch: string; bg: string; sidebar: string; card: string;
-  text: string; muted: string; primary: string; primaryText: string; border: string; soft: string;
-}> = {
-  sage: { label: "Claro (Salvia)", swatch: "#2e6f40", bg: "#f6f8f6", sidebar: "#edf3ee", card: "#ffffff", text: "#1b2620", muted: "#586b60", primary: "#2e6f40", primaryText: "#ffffff", border: "#d5e0d9", soft: "#e3ede6" },
-  dark: { label: "Negro (Oscuro)", swatch: "#18181b", bg: "#0a0c0b", sidebar: "#111413", card: "#161a18", text: "#f1f5f3", muted: "#94a39b", primary: "#34d399", primaryText: "#06281c", border: "#262d29", soft: "#1e2622" },
-  pink: { label: "Rosa Suave", swatch: "#db2777", bg: "#fdf6f8", sidebar: "#fceef3", card: "#ffffff", text: "#381a24", muted: "#7d5160", primary: "#db2777", primaryText: "#ffffff", border: "#f4d0dd", soft: "#fae3ec" },
-  lavender: { label: "Lavanda", swatch: "#7c3aed", bg: "#f7f5fc", sidebar: "#efeafc", card: "#ffffff", text: "#251c3b", muted: "#635680", primary: "#7c3aed", primaryText: "#ffffff", border: "#dfd6f5", soft: "#ebe4fa" }
-};
+const COLOR_PRESETS: ColorPreset[] = [
+  { id: "sage", name: "Salvia", lightPrimary: "#2e6f40", darkPrimary: "#34d399", hue: 145, sat: 38 },
+  { id: "emerald", name: "Esmeralda", lightPrimary: "#059669", darkPrimary: "#10b981", hue: 160, sat: 55 },
+  { id: "teal", name: "Turquesa", lightPrimary: "#0d9488", darkPrimary: "#2dd4bf", hue: 174, sat: 55 },
+  { id: "cyan", name: "Cielo", lightPrimary: "#0284c7", darkPrimary: "#38bdf8", hue: 199, sat: 65 },
+  { id: "blue", name: "Azul Real", lightPrimary: "#2563eb", darkPrimary: "#60a5fa", hue: 221, sat: 68 },
+  { id: "indigo", name: "Índigo", lightPrimary: "#4f46e5", darkPrimary: "#818cf8", hue: 239, sat: 62 },
+  { id: "lavender", name: "Lavanda", lightPrimary: "#7c3aed", darkPrimary: "#a78bfa", hue: 262, sat: 60 },
+  { id: "fuchsia", name: "Fucsia", lightPrimary: "#c026d3", darkPrimary: "#e879f9", hue: 292, sat: 58 },
+  { id: "pink", name: "Rosa Suave", lightPrimary: "#db2777", darkPrimary: "#f472b6", hue: 330, sat: 60 },
+  { id: "coral", name: "Coral", lightPrimary: "#e11d48", darkPrimary: "#fb7185", hue: 347, sat: 62 },
+  { id: "amber", name: "Ámbar", lightPrimary: "#d97706", darkPrimary: "#fbbf24", hue: 38, sat: 65 },
+  { id: "slate", name: "Grafito", lightPrimary: "#334155", darkPrimary: "#94a3b8", hue: 215, sat: 14 }
+];
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const clean = hex.replace("#", "").trim();
+  const full = clean.length === 3
+    ? clean.split("").map((c) => c + c).join("")
+    : clean.padEnd(6, "0").slice(0, 6);
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return { r: 46, g: 111, b: 64 };
+  return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+}
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const { r: r255, g: g255, b: b255 } = hexToRgb(hex);
+  const r = r255 / 255;
+  const g = g255 / 255;
+  const b = b255 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        break;
+      case g:
+        h = ((b - r) / d + 2) / 6;
+        break;
+      default:
+        h = ((r - g) / d + 4) / 6;
+        break;
+    }
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function getContrastText(hex: string): string {
+  const { r, g, b } = hexToRgb(hex);
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 155 ? "#0f172a" : "#ffffff";
+}
+
+function buildThemeColors(paletteId: string, isDark: boolean, customHex: string): ThemeColors {
+  const preset = COLOR_PRESETS.find((p) => p.id === paletteId);
+  let h = 145;
+  let s = 38;
+  let primary = "#2e6f40";
+
+  if (preset) {
+    h = preset.hue;
+    s = preset.sat;
+    primary = isDark ? preset.darkPrimary : preset.lightPrimary;
+  } else {
+    const parsed = hexToHsl(customHex);
+    h = parsed.h;
+    s = parsed.s;
+    if (isDark && parsed.l < 42) {
+      primary = `hsl(${h}, ${Math.max(s, 55)}%, 62%)`;
+    } else if (!isDark && parsed.l > 68) {
+      primary = `hsl(${h}, ${Math.max(s, 55)}%, 42%)`;
+    } else {
+      primary = customHex;
+    }
+  }
+
+  const primaryText = preset
+    ? getContrastText(primary)
+    : isDark
+      ? "#090d0b"
+      : getContrastText(customHex);
+
+  if (isDark) {
+    const bgSat = Math.min(s, 18);
+    const borderSat = Math.min(s, 22);
+    const softSat = Math.min(s, 30);
+    return {
+      bg: `hsl(${h}, ${bgSat}%, 6.5%)`,
+      sidebar: `hsl(${h}, ${bgSat}%, 9.5%)`,
+      card: `hsl(${h}, ${bgSat}%, 12.5%)`,
+      text: `hsl(${h}, ${Math.min(s, 14)}%, 95%)`,
+      muted: `hsl(${h}, ${Math.min(s, 14)}%, 64%)`,
+      primary,
+      primaryText,
+      border: `hsl(${h}, ${borderSat}%, 20%)`,
+      soft: `hsl(${h}, ${softSat}%, 17%)`
+    };
+  }
+
+  const bgSat = Math.min(s, 24);
+  const sideSat = Math.min(s, 28);
+  const borderSat = Math.min(s, 24);
+  const softSat = Math.min(s, 36);
+  return {
+    bg: `hsl(${h}, ${bgSat}%, 96.8%)`,
+    sidebar: `hsl(${h}, ${sideSat}%, 93.5%)`,
+    card: "#ffffff",
+    text: `hsl(${h}, ${Math.min(s, 28)}%, 14%)`,
+    muted: `hsl(${h}, ${Math.min(s, 18)}%, 41%)`,
+    primary,
+    primaryText,
+    border: `hsl(${h}, ${borderSat}%, 85%)`,
+    soft: `hsl(${h}, ${softSat}%, 90.5%)`
+  };
+}
 
 const INITIAL_WORKSPACES: Workspace[] = [
   {
@@ -93,10 +227,13 @@ export default function AuroraLabsPage() {
   const [submittingAuth, setSubmittingAuth] = useState(false);
   const [syncingCloud, setSyncingCloud] = useState(false);
 
-  const [theme, setTheme] = useState<ThemeKey>("sage");
-  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
+  const [paletteId, setPaletteId] = useState<string>("sage");
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+  const [customHex, setCustomHex] = useState<string>("#2e6f40");
   const [themeOpenHeader, setThemeOpenHeader] = useState(false);
   const [themeOpenSide, setThemeOpenSide] = useState(false);
+
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>(INITIAL_WORKSPACES);
   const [activeWsId, setActiveWsId] = useState<string>("ws-practica");
@@ -137,10 +274,28 @@ export default function AuroraLabsPage() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("parvulab_theme") as ThemeKey | null;
-    if (savedTheme && THEMES[savedTheme]) {
-      setTheme(savedTheme);
+    const savedPalette = localStorage.getItem("auroralabs_palette");
+    const savedDark = localStorage.getItem("auroralabs_dark_mode");
+    const savedCustom = localStorage.getItem("auroralabs_custom_hex");
+    const legacyTheme = localStorage.getItem("parvulab_theme");
+
+    if (savedPalette) {
+      setPaletteId(savedPalette);
+    } else if (legacyTheme) {
+      if (legacyTheme === "dark") {
+        setPaletteId("sage");
+        setIsDarkMode(true);
+      } else if (["sage", "pink", "lavender"].includes(legacyTheme)) {
+        setPaletteId(legacyTheme);
+      }
     }
+
+    if (savedDark === "true") setIsDarkMode(true);
+    if (savedDark === "false") setIsDarkMode(false);
+    if (savedCustom && /^#[0-9A-Fa-f]{6}$/.test(savedCustom)) {
+      setCustomHex(savedCustom);
+    }
+
     const savedWeb = localStorage.getItem("auroralabs_tavily_search");
     if (savedWeb === "true") {
       setWebSearchEnabled(true);
@@ -301,11 +456,24 @@ export default function AuroraLabsPage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loadingChat]);
 
-  const changeTheme = (tKey: ThemeKey) => {
-    setTheme(tKey);
-    localStorage.setItem("parvulab_theme", tKey);
-    setThemeOpenHeader(false);
-    setThemeOpenSide(false);
+  const selectPreset = (id: string) => {
+    setPaletteId(id);
+    localStorage.setItem("auroralabs_palette", id);
+  };
+
+  const toggleDarkMode = (darkVal?: boolean) => {
+    setIsDarkMode((prev) => {
+      const next = typeof darkVal === "boolean" ? darkVal : !prev;
+      localStorage.setItem("auroralabs_dark_mode", String(next));
+      return next;
+    });
+  };
+
+  const handleCustomHexChange = (hex: string) => {
+    setCustomHex(hex);
+    setPaletteId("custom");
+    localStorage.setItem("auroralabs_custom_hex", hex);
+    localStorage.setItem("auroralabs_palette", "custom");
   };
 
   const toggleWebSearch = () => {
@@ -366,7 +534,9 @@ export default function AuroraLabsPage() {
   };
 
   const currentWs = workspaces.find((w) => w.id === activeWsId) || workspaces[0];
-  const t = THEMES[theme];
+  const t = buildThemeColors(paletteId, isDarkMode, customHex);
+  const activePresetObj = COLOR_PRESETS.find((p) => p.id === paletteId);
+  const activeColorName = activePresetObj ? activePresetObj.name : `Libre (${customHex.toUpperCase()})`;
 
   const getContextString = () =>
     currentWs.sources.map((s) => `--- FUENTE: ${s.title} (${s.tag}) ---\n${s.content}`).join("\n\n");
@@ -672,29 +842,127 @@ export default function AuroraLabsPage() {
   };
 
   const ThemeMenu = ({ open, setOpen, upward }: { open: boolean; setOpen: (v: boolean) => void; upward?: boolean; }) => (
-    <div className="relative">
-      <button type="button" onClick={() => setOpen(!open)} style={{ backgroundColor: t.card, color: t.text, borderColor: t.border }} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium hover:opacity-90 transition">
-        <Palette className="w-3.5 h-3.5" style={{ color: t.primary }} />
-        <span className="hidden sm:inline">Tema visual</span>
-        <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+    <div className="relative flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => toggleDarkMode()}
+        style={{ backgroundColor: t.card, color: t.text, borderColor: t.border }}
+        className="p-1.5 rounded-lg border hover:opacity-90 transition"
+        title={isDarkMode ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
+      >
+        {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" style={{ color: t.primary }} />}
       </button>
-      {open && (
-        <div style={{ backgroundColor: t.card, borderColor: t.border, color: t.text }} className={`absolute ${upward ? "bottom-full mb-2 left-0" : "top-full mt-2 right-0"} w-48 rounded-xl border shadow-lg p-1.5 z-50`}>
-          {(Object.keys(THEMES) as ThemeKey[]).map((key) => {
-            const item = THEMES[key];
-            const selected = theme === key;
-            return (
-              <button key={key} type="button" onClick={() => changeTheme(key)} style={{ backgroundColor: selected ? t.soft : "transparent" }} className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-left hover:opacity-85 transition">
-                <span className="flex items-center gap-2">
-                  <span className="w-3.5 h-3.5 rounded-full border" style={{ backgroundColor: item.swatch, borderColor: t.border }} />
-                  {item.label}
-                </span>
-                {selected && <Check className="w-3.5 h-3.5" style={{ color: t.primary }} />}
+
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          style={{ backgroundColor: t.card, color: t.text, borderColor: t.border }}
+          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium hover:opacity-90 transition"
+        >
+          <span className="w-3 h-3 rounded-full border shrink-0" style={{ backgroundColor: t.primary, borderColor: t.border }} />
+          <Palette className="w-3.5 h-3.5 sm:hidden" style={{ color: t.primary }} />
+          <span className="hidden sm:inline max-w-[92px] truncate">{activeColorName}</span>
+          <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+        </button>
+
+        {open && (
+          <div
+            style={{ backgroundColor: t.card, borderColor: t.border, color: t.text }}
+            className={`absolute ${upward ? "bottom-full mb-2 left-0" : "top-full mt-2 right-0"} w-64 rounded-2xl border shadow-xl p-3 z-50 space-y-3`}
+          >
+            <div className="flex items-center justify-between">
+              <span style={{ color: t.muted }} className="text-[11px] font-semibold uppercase tracking-wider">
+                Paleta y Apariencia
+              </span>
+              <button type="button" onClick={() => setOpen(false)} style={{ color: t.muted }} className="p-0.5 hover:opacity-80">
+                <X className="w-3.5 h-3.5" />
               </button>
-            );
-          })}
-        </div>
-      )}
+            </div>
+
+            <div style={{ backgroundColor: t.sidebar, borderColor: t.border }} className="grid grid-cols-2 p-1 rounded-xl border text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => toggleDarkMode(false)}
+                style={{
+                  backgroundColor: !isDarkMode ? t.card : "transparent",
+                  color: !isDarkMode ? t.primary : t.muted
+                }}
+                className="py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition"
+              >
+                <Sun className="w-3.5 h-3.5" /> Claro
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleDarkMode(true)}
+                style={{
+                  backgroundColor: isDarkMode ? t.card : "transparent",
+                  color: isDarkMode ? t.primary : t.muted
+                }}
+                className="py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition"
+              >
+                <Moon className="w-3.5 h-3.5" /> Oscuro
+              </button>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span style={{ color: t.muted }} className="text-[11px]">Color activo:</span>
+                <span className="text-[11px] font-bold" style={{ color: t.primary }}>{activeColorName}</span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {COLOR_PRESETS.map((preset) => {
+                  const swatchColor = isDarkMode ? preset.darkPrimary : preset.lightPrimary;
+                  const selected = paletteId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => selectPreset(preset.id)}
+                      style={{
+                        backgroundColor: selected ? t.soft : t.bg,
+                        borderColor: selected ? swatchColor : t.border
+                      }}
+                      className="flex flex-col items-center gap-1 p-1.5 rounded-xl border transition hover:scale-105"
+                      title={`${preset.name} (${isDarkMode ? "Modo Oscuro" : "Modo Claro"})`}
+                    >
+                      <span
+                        className="w-6 h-6 rounded-full flex items-center justify-center shadow-sm"
+                        style={{ backgroundColor: swatchColor, color: getContrastText(swatchColor) }}
+                      >
+                        {selected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                      </span>
+                      <span className="text-[9px] font-medium truncate w-full text-center">{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ borderColor: t.border }} className="pt-2.5 border-t">
+              <label
+                style={{ backgroundColor: paletteId === "custom" ? t.soft : t.bg, borderColor: paletteId === "custom" ? t.primary : t.border }}
+                className="flex items-center justify-between px-2.5 py-2 rounded-xl border cursor-pointer hover:opacity-90 transition"
+              >
+                <span className="flex items-center gap-2 text-[11px] font-semibold">
+                  <Pipette className="w-3.5 h-3.5" style={{ color: t.primary }} />
+                  <span>Cualquier color</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span style={{ color: t.muted }} className="text-[10px] font-mono uppercase">{customHex}</span>
+                  <input
+                    type="color"
+                    value={customHex}
+                    onChange={(e) => handleCustomHexChange(e.target.value)}
+                    className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0"
+                    title="Elige cualquier tono de la paleta completa"
+                  />
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 
