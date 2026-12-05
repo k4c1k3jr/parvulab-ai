@@ -1,3 +1,65 @@
 @import "tailwindcss";
-button, a, select, [role="button"] { cursor: pointer; touch-action: manipulation; }
-input, textarea { touch-action: manipulation; }
+
+@layer base {
+  body {
+    font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.022em;
+  }
+}
+
+button, a, select, [role="button"] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input, textarea {
+  touch-action: manipulation;
+}
+
+@keyframes auroraShift {
+  0%, 100% {
+    transform: translate3d(0%, 0%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(3%, -4%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.aurora-wave {
+  animation: auroraShift 14s ease-in-out infinite;
+}
+
+.aurora-card {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.aurora-card:hover {
+  transform: translateY(-1px);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}

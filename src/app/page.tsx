@@ -43,21 +43,30 @@ interface ThemeColors {
   bg: string;
   sidebar: string;
   headerBg: string;
+  headerAuroraA: string;
+  headerAuroraB: string;
+  headerAuroraC: string;
+  headerBottomLine: string;
   card: string;
+  cardBgImage: string;
+  cardBorder: string;
+  cardShadow: string;
+  wsActiveBg: string;
+  wsActiveBorder: string;
   inputBg: string;
   bubbleBg: string;
   text: string;
   muted: string;
   primary: string;
   primaryText: string;
+  primaryGlow: string;
   border: string;
   soft: string;
   activeBg: string;
   activeBorder: string;
   activeShadow: string;
   logoGradient: string;
-  auroraGlow: string;
-  cardShadow: string;
+  pageAurora: string;
   dropzoneBg: string;
 }
 
@@ -150,7 +159,7 @@ function getContrastText(hex: string): string {
   return yiq >= 150 ? "#0B0E14" : "#FFFFFF";
 }
 
-// Motor visual Diseño #2: superficies neutras de alto contraste + Aurora Glow y acentos dinámicos
+// Motor Aurora Boreal: tríada armónica (tono elegido + banda boreal secundaria + destello terciario)
 function buildThemeColors(paletteId: string, isDark: boolean, customHex: string): ThemeColors {
   const preset = COLOR_PRESETS.find((p) => p.id === paletteId);
   let h = 173;
@@ -164,18 +173,19 @@ function buildThemeColors(paletteId: string, isDark: boolean, customHex: string)
   } else {
     const parsed = hexToHsl(customHex);
     h = parsed.h;
-    s = Math.max(parsed.s, 24);
+    s = Math.max(parsed.s, 26);
     if (isDark && parsed.l < 48) {
-      primary = `hsl(${h}, ${Math.max(s, 58)}%, 66%)`;
+      primary = `hsl(${h}, ${Math.max(s, 62)}%, 68%)`;
     } else if (!isDark && parsed.l > 62) {
-      primary = `hsl(${h}, ${Math.max(s, 58)}%, 40%)`;
+      primary = `hsl(${h}, ${Math.max(s, 62)}%, 40%)`;
     } else {
       primary = customHex;
     }
   }
 
-  const secondaryHue = (h + 38) % 360;
-  const accentSat = Math.max(s, 42);
+  const auroraHueB = (h + 44) % 360;
+  const auroraHueC = (h + 318) % 360;
+  const accentSat = Math.max(s, 52);
   const primaryText = preset
     ? getContrastText(primary)
     : isDark
@@ -184,85 +194,103 @@ function buildThemeColors(paletteId: string, isDark: boolean, customHex: string)
 
   if (isDark) {
     return {
-      bg: "#0B0E14",
-      sidebar: "#101520",
-      headerBg: "rgba(16, 21, 32, 0.72)",
-      card: "#151C2A",
-      inputBg: "#0E131D",
-      bubbleBg: "#1B2436",
-      text: "#F1F5F9",
-      muted: "#94A3B8",
+      bg: "#090C12",
+      sidebar: "#0E131D",
+      headerBg: "rgba(13, 18, 28, 0.84)",
+      headerAuroraA: `radial-gradient(ellipse 52% 145% at 14% 0%, hsla(${h}, ${accentSat}%, 60%, 0.44) 0%, transparent 72%)`,
+      headerAuroraB: `radial-gradient(ellipse 46% 140% at 52% -10%, hsla(${auroraHueB}, ${Math.min(accentSat + 10, 82)}%, 62%, 0.34) 0%, transparent 74%)`,
+      headerAuroraC: `radial-gradient(ellipse 38% 130% at 86% 10%, hsla(${auroraHueC}, ${accentSat}%, 60%, 0.24) 0%, transparent 70%)`,
+      headerBottomLine: `linear-gradient(90deg, hsla(${h}, ${accentSat}%, 66%, 0.55) 0%, hsla(${auroraHueB}, ${accentSat}%, 66%, 0.45) 48%, rgba(35, 44, 63, 0.45) 100%)`,
+      card: "#131A27",
+      cardBgImage: "linear-gradient(180deg, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.012) 100%)",
+      cardBorder: "rgba(148, 163, 184, 0.14)",
+      cardShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 32px rgba(0, 0, 0, 0.34)",
+      wsActiveBg: `linear-gradient(115deg, hsla(${h}, ${accentSat}%, 56%, 0.20) 0%, hsla(${auroraHueB}, ${accentSat}%, 56%, 0.10) 58%, rgba(21, 28, 42, 0.85) 100%)`,
+      wsActiveBorder: `hsla(${h}, ${accentSat}%, 66%, 0.38)`,
+      inputBg: "rgba(9, 13, 20, 0.82)",
+      bubbleBg: "rgba(28, 37, 54, 0.78)",
+      text: "#F3F6FA",
+      muted: "#97A5BA",
       primary,
       primaryText,
-      border: "#232C3F",
-      soft: `hsla(${h}, ${accentSat}%, 58%, 0.14)`,
-      activeBg: `linear-gradient(90deg, hsla(${h}, ${accentSat}%, 56%, 0.24) 0%, hsla(${secondaryHue}, ${accentSat}%, 56%, 0.10) 100%)`,
-      activeBorder: `hsla(${h}, ${accentSat}%, 64%, 0.45)`,
-      activeShadow: `0 0 22px hsla(${h}, ${accentSat}%, 56%, 0.22)`,
-      logoGradient: `linear-gradient(135deg, ${primary} 0%, hsl(${secondaryHue}, ${Math.min(accentSat, 72)}%, 64%) 100%)`,
-      auroraGlow: `radial-gradient(62% 240px at 32% 0%, hsla(${h}, ${accentSat}%, 55%, 0.20) 0%, transparent 72%), radial-gradient(48% 220px at 78% 0%, hsla(${secondaryHue}, ${accentSat}%, 58%, 0.14) 0%, transparent 72%)`,
-      cardShadow: "0 8px 24px rgba(0, 0, 0, 0.24)",
-      dropzoneBg: "rgba(21, 28, 42, 0.45)"
+      primaryGlow: `0 6px 20px hsla(${h}, ${accentSat}%, 55%, 0.32)`,
+      border: "rgba(148, 163, 184, 0.14)",
+      soft: `hsla(${h}, ${accentSat}%, 58%, 0.15)`,
+      activeBg: `linear-gradient(95deg, hsla(${h}, ${accentSat}%, 56%, 0.26) 0%, hsla(${auroraHueB}, ${accentSat}%, 58%, 0.11) 100%)`,
+      activeBorder: `hsla(${h}, ${accentSat}%, 66%, 0.46)`,
+      activeShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 24px hsla(${h}, ${accentSat}%, 56%, 0.24)`,
+      logoGradient: `linear-gradient(135deg, ${primary} 0%, hsl(${auroraHueB}, ${Math.min(accentSat, 78)}%, 65%) 100%)`,
+      pageAurora: `radial-gradient(58% 300px at 26% 0%, hsla(${h}, ${accentSat}%, 56%, 0.16) 0%, transparent 72%), radial-gradient(46% 260px at 78% 0%, hsla(${auroraHueB}, ${accentSat}%, 60%, 0.12) 0%, transparent 70%)`,
+      dropzoneBg: "rgba(19, 26, 39, 0.46)"
     };
   }
 
   const lightTintSat = Math.min(s, 18);
   return {
     bg: `hsl(${h}, ${lightTintSat}%, 97.6%)`,
-    sidebar: `hsl(${h}, ${Math.min(s, 20)}%, 94.6%)`,
-    headerBg: `hsla(${h}, ${lightTintSat}%, 98.5%, 0.80)`,
+    sidebar: `hsl(${h}, ${Math.min(s, 20)}%, 94.8%)`,
+    headerBg: `hsla(${h}, ${lightTintSat}%, 99%, 0.86)`,
+    headerAuroraA: `radial-gradient(ellipse 52% 155% at 14% 0%, hsla(${h}, ${accentSat}%, 64%, 0.34) 0%, transparent 72%)`,
+    headerAuroraB: `radial-gradient(ellipse 46% 145% at 52% -10%, hsla(${auroraHueB}, ${Math.min(accentSat + 10, 82)}%, 66%, 0.28) 0%, transparent 74%)`,
+    headerAuroraC: `radial-gradient(ellipse 38% 130% at 86% 10%, hsla(${auroraHueC}, ${accentSat}%, 68%, 0.22) 0%, transparent 70%)`,
+    headerBottomLine: `linear-gradient(90deg, hsla(${h}, ${accentSat}%, 52%, 0.45) 0%, hsla(${auroraHueB}, ${accentSat}%, 56%, 0.35) 50%, hsla(${h}, 18%, 85%, 0.7) 100%)`,
     card: "#FFFFFF",
-    inputBg: `hsl(${h}, ${Math.min(s, 14)}%, 97.2%)`,
+    cardBgImage: "linear-gradient(180deg, #FFFFFF 0%, rgba(255, 255, 255, 0.94) 100%)",
+    cardBorder: `hsla(${h}, ${Math.min(s, 22)}%, 82%, 0.85)`,
+    cardShadow: "inset 0 1px 0 #FFFFFF, 0 8px 26px rgba(15, 23, 42, 0.055), 0 1px 3px rgba(15, 23, 42, 0.04)",
+    wsActiveBg: `linear-gradient(115deg, hsla(${h}, ${accentSat}%, 60%, 0.16) 0%, hsla(${auroraHueB}, ${accentSat}%, 64%, 0.10) 58%, #FFFFFF 100%)`,
+    wsActiveBorder: `hsla(${h}, ${accentSat}%, 52%, 0.36)`,
+    inputBg: `hsl(${h}, ${Math.min(s, 14)}%, 96.8%)`,
     bubbleBg: `hsl(${h}, ${Math.min(s, 16)}%, 94.8%)`,
     text: "#0F172A",
-    muted: "#64748B",
+    muted: "#5B6B82",
     primary,
     primaryText,
-    border: `hsl(${h}, ${Math.min(s, 18)}%, 87.5%)`,
-    soft: `hsla(${h}, ${accentSat}%, 46%, 0.11)`,
-    activeBg: `linear-gradient(90deg, hsla(${h}, ${accentSat}%, 50%, 0.16) 0%, hsla(${secondaryHue}, ${accentSat}%, 52%, 0.08) 100%)`,
+    primaryGlow: `0 6px 18px hsla(${h}, ${accentSat}%, 46%, 0.24)`,
+    border: `hsla(${h}, ${Math.min(s, 20)}%, 84%, 0.9)`,
+    soft: `hsla(${h}, ${accentSat}%, 46%, 0.12)`,
+    activeBg: `linear-gradient(95deg, hsla(${h}, ${accentSat}%, 52%, 0.18) 0%, hsla(${auroraHueB}, ${accentSat}%, 56%, 0.09) 100%)`,
     activeBorder: `hsla(${h}, ${accentSat}%, 46%, 0.34)`,
-    activeShadow: `0 4px 16px hsla(${h}, ${accentSat}%, 46%, 0.12)`,
-    logoGradient: `linear-gradient(135deg, ${primary} 0%, hsl(${secondaryHue}, ${Math.min(accentSat, 70)}%, 54%) 100%)`,
-    auroraGlow: `radial-gradient(62% 220px at 32% 0%, hsla(${h}, ${accentSat}%, 60%, 0.16) 0%, transparent 72%), radial-gradient(48% 200px at 78% 0%, hsla(${secondaryHue}, ${accentSat}%, 64%, 0.11) 0%, transparent 72%)`,
-    cardShadow: "0 6px 20px rgba(15, 23, 42, 0.04)",
-    dropzoneBg: "rgba(255, 255, 255, 0.55)"
+    activeShadow: `inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 16px hsla(${h}, ${accentSat}%, 46%, 0.14)`,
+    logoGradient: `linear-gradient(135deg, ${primary} 0%, hsl(${auroraHueB}, ${Math.min(accentSat, 72)}%, 56%) 100%)`,
+    pageAurora: `radial-gradient(58% 260px at 26% 0%, hsla(${h}, ${accentSat}%, 64%, 0.14) 0%, transparent 72%), radial-gradient(46% 220px at 78% 0%, hsla(${auroraHueB}, ${accentSat}%, 68%, 0.10) 0%, transparent 70%)`,
+    dropzoneBg: "rgba(255, 255, 255, 0.65)"
   };
 }
 
-function getTagBadgeStyle(tag: string, isDark: boolean, fallbackSoft: string, fallbackPrimary: string): { bg: string; color: string } {
+function getTagBadgeStyle(tag: string, isDark: boolean, fallbackSoft: string, fallbackPrimary: string): { bg: string; color: string; border: string } {
   const key = tag.toLowerCase();
   if (key.includes("diagn")) {
     return isDark
-      ? { bg: "rgba(16, 185, 129, 0.16)", color: "#34d399" }
-      : { bg: "#d1fae5", color: "#065f46" };
+      ? { bg: "rgba(16, 185, 129, 0.16)", color: "#34d399", border: "rgba(52, 211, 153, 0.26)" }
+      : { bg: "#d1fae5", color: "#065f46", border: "#a7f3d0" };
   }
   if (key.includes("curr") || key.includes("norma")) {
     return isDark
-      ? { bg: "rgba(139, 92, 246, 0.18)", color: "#c4b5fd" }
-      : { bg: "#ede9fe", color: "#5b21b6" };
+      ? { bg: "rgba(139, 92, 246, 0.18)", color: "#c4b5fd", border: "rgba(196, 181, 253, 0.26)" }
+      : { bg: "#ede9fe", color: "#5b21b6", border: "#ddd6fe" };
   }
   if (key.includes("pdf")) {
     return isDark
-      ? { bg: "rgba(244, 63, 94, 0.16)", color: "#fda4af" }
-      : { bg: "#ffe4e6", color: "#9f1239" };
+      ? { bg: "rgba(244, 63, 94, 0.16)", color: "#fda4af", border: "rgba(253, 164, 175, 0.26)" }
+      : { bg: "#ffe4e6", color: "#9f1239", border: "#fecdd3" };
   }
   if (key.includes("excel") || key.includes("csv")) {
     return isDark
-      ? { bg: "rgba(34, 197, 94, 0.16)", color: "#86efac" }
-      : { bg: "#dcfce7", color: "#166534" };
+      ? { bg: "rgba(34, 197, 94, 0.16)", color: "#86efac", border: "rgba(134, 239, 172, 0.26)" }
+      : { bg: "#dcfce7", color: "#166534", border: "#bbf7d0" };
   }
   if (key.includes("word")) {
     return isDark
-      ? { bg: "rgba(56, 189, 248, 0.16)", color: "#7dd3fc" }
-      : { bg: "#e0f2fe", color: "#075985" };
+      ? { bg: "rgba(56, 189, 248, 0.16)", color: "#7dd3fc", border: "rgba(125, 211, 252, 0.26)" }
+      : { bg: "#e0f2fe", color: "#075985", border: "#bae6fd" };
   }
   if (key.includes("power") || key.includes("ppt")) {
     return isDark
-      ? { bg: "rgba(245, 158, 11, 0.16)", color: "#fcd34d" }
-      : { bg: "#fef3c7", color: "#92400e" };
+      ? { bg: "rgba(245, 158, 11, 0.16)", color: "#fcd34d", border: "rgba(252, 211, 77, 0.26)" }
+      : { bg: "#fef3c7", color: "#92400e", border: "#fde68a" };
   }
-  return { bg: fallbackSoft, color: fallbackPrimary };
+  return { bg: fallbackSoft, color: fallbackPrimary, border: "transparent" };
 }
 
 const INITIAL_WORKSPACES: Workspace[] = [
@@ -624,6 +652,13 @@ export default function AuroraLabsPage() {
   const activePresetObj = COLOR_PRESETS.find((p) => p.id === paletteId);
   const activeColorName = activePresetObj ? activePresetObj.name : `Libre (${customHex.toUpperCase()})`;
 
+  const cardSurfaceStyle: React.CSSProperties = {
+    backgroundColor: t.card,
+    backgroundImage: t.cardBgImage,
+    borderColor: t.cardBorder,
+    boxShadow: t.cardShadow
+  };
+
   const getContextString = () =>
     activeSources.map((s) => `--- FUENTE: ${s.title} (${s.tag}) ---\n${s.content}`).join("\n\n");
 
@@ -916,8 +951,8 @@ export default function AuroraLabsPage() {
   const WebSourcesList = ({ sources }: { sources?: WebSource[] }) => {
     if (!sources || sources.length === 0) return null;
     return (
-      <div style={{ borderColor: t.border }} className="mt-2.5 pt-2 border-t flex flex-wrap items-center gap-1.5">
-        <span style={{ color: t.muted }} className="text-[10px] font-semibold flex items-center gap-1 mr-1">
+      <div style={{ borderColor: t.border }} className="mt-3 pt-2.5 border-t flex flex-wrap items-center gap-1.5">
+        <span style={{ color: t.muted }} className="text-[11px] font-semibold flex items-center gap-1 mr-1">
           <Globe className="w-3 h-3" style={{ color: t.primary }} /> Fuentes Web:
         </span>
         {sources.map((ws, i) => (
@@ -927,7 +962,7 @@ export default function AuroraLabsPage() {
             target="_blank"
             rel="noopener noreferrer"
             style={{ backgroundColor: t.soft, color: t.primary }}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium hover:opacity-80 transition max-w-[200px] truncate"
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium hover:opacity-80 transition max-w-[210px] truncate"
             title={ws.title}
           >
             <span className="truncate">{ws.title}</span>
@@ -939,37 +974,37 @@ export default function AuroraLabsPage() {
   };
 
   const ThemeMenu = ({ open, setOpen, upward }: { open: boolean; setOpen: (v: boolean) => void; upward?: boolean; }) => (
-    <div className="relative flex items-center gap-1.5">
+    <div className="relative flex items-center gap-2">
       <button
         type="button"
         onClick={() => toggleDarkMode()}
-        style={{ backgroundColor: t.card, color: t.text, borderColor: t.border }}
-        className="p-2 rounded-xl border hover:opacity-90 transition"
+        style={{ backgroundColor: t.card, color: t.text, borderColor: t.cardBorder }}
+        className="p-2 rounded-xl border hover:opacity-90 transition backdrop-blur-md"
         title={isDarkMode ? "Cambiar a Modo Claro" : "Cambiar a Modo Oscuro"}
       >
-        {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" style={{ color: t.primary }} />}
+        {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5" style={{ color: t.primary }} />}
       </button>
 
       <div className="relative">
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          style={{ backgroundColor: t.card, color: t.text, borderColor: t.border }}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium hover:opacity-90 transition"
+          style={{ backgroundColor: t.card, color: t.text, borderColor: t.cardBorder }}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium hover:opacity-90 transition backdrop-blur-md"
         >
-          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: t.primary, boxShadow: `0 0 8px ${t.primary}` }} />
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: t.primary, boxShadow: `0 0 10px ${t.primary}` }} />
           <Palette className="w-3.5 h-3.5 sm:hidden" style={{ color: t.primary }} />
-          <span className="hidden sm:inline max-w-[92px] truncate">{activeColorName}</span>
+          <span className="hidden sm:inline max-w-[96px] truncate font-display">{activeColorName}</span>
           <ChevronDown className="w-3.5 h-3.5 opacity-60" />
         </button>
 
         {open && (
           <div
-            style={{ backgroundColor: t.card, borderColor: t.border, color: t.text, boxShadow: "0 20px 50px rgba(0,0,0,0.32)" }}
+            style={{ backgroundColor: t.card, borderColor: t.cardBorder, color: t.text, boxShadow: "0 24px 60px rgba(0,0,0,0.38)" }}
             className={`absolute ${upward ? "bottom-full mb-2 left-0" : "top-full mt-2 right-0"} w-64 rounded-2xl border p-3.5 z-50 space-y-3`}
           >
             <div className="flex items-center justify-between">
-              <span style={{ color: t.muted }} className="text-[11px] font-semibold uppercase tracking-wider">
+              <span style={{ color: t.muted }} className="text-[11px] font-display font-semibold uppercase tracking-wider">
                 Estilo Aurora
               </span>
               <button type="button" onClick={() => setOpen(false)} style={{ color: t.muted }} className="p-0.5 hover:opacity-80">
@@ -1004,8 +1039,8 @@ export default function AuroraLabsPage() {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span style={{ color: t.muted }} className="text-[11px]">Color de acento:</span>
-                <span className="text-[11px] font-bold" style={{ color: t.primary }}>{activeColorName}</span>
+                <span style={{ color: t.muted }} className="text-[11px]">Color Aurora:</span>
+                <span className="text-[11px] font-display font-bold" style={{ color: t.primary }}>{activeColorName}</span>
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {COLOR_PRESETS.map((preset) => {
@@ -1065,8 +1100,8 @@ export default function AuroraLabsPage() {
 
   if (authLoading) {
     return (
-      <div style={{ backgroundColor: t.bg, backgroundImage: t.auroraGlow, color: t.text }} className="min-h-screen flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium">
+      <div style={{ backgroundColor: t.bg, backgroundImage: t.pageAurora, color: t.text }} className="min-h-screen flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-sm font-display font-medium">
           <Loader2 className="w-5 h-5 animate-spin" style={{ color: t.primary }} />
           <span>Verificando sesión segura en Aurora Labs AI...</span>
         </div>
@@ -1076,19 +1111,19 @@ export default function AuroraLabsPage() {
 
   if (!session) {
     return (
-      <div style={{ backgroundColor: t.bg, backgroundImage: t.auroraGlow, color: t.text }} className="min-h-screen flex flex-col justify-between p-4 transition-colors duration-300">
+      <div style={{ backgroundColor: t.bg, backgroundImage: t.pageAurora, color: t.text }} className="min-h-screen flex flex-col justify-between p-4 transition-colors duration-300">
         <div className="flex justify-end">
           <ThemeMenu open={themeOpenHeader} setOpen={setThemeOpenHeader} upward={false} />
         </div>
 
         <div className="max-w-md w-full mx-auto my-auto">
-          <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-6 sm:p-8 rounded-2xl border space-y-5">
+          <div style={cardSurfaceStyle} className="p-6 sm:p-8 rounded-3xl border space-y-5 backdrop-blur-md">
             <div className="flex items-center gap-3.5">
-              <div style={{ backgroundImage: t.logoGradient, color: t.primaryText }} className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-md">
+              <div style={{ backgroundImage: t.logoGradient, color: t.primaryText, boxShadow: t.primaryGlow }} className="w-12 h-12 rounded-2xl flex items-center justify-center">
                 <GraduationCap className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="font-bold text-lg tracking-tight leading-tight">Aurora Labs AI</h1>
+                <h1 className="font-display font-bold text-xl tracking-tight leading-tight">Aurora Labs AI</h1>
                 <p style={{ color: t.muted }} className="text-xs">Acceso Privado · Educación Parvularia Chile</p>
               </div>
             </div>
@@ -1114,9 +1149,9 @@ export default function AuroraLabsPage() {
 
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
               <div>
-                <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1">Correo electrónico</label>
+                <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Correo electrónico</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3 top-2.5 opacity-50" />
+                  <Mail className="w-4 h-4 absolute left-3.5 top-3 opacity-50" />
                   <input
                     type="email"
                     required
@@ -1124,15 +1159,15 @@ export default function AuroraLabsPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="educadora@auroralabs.cl"
                     style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-[13px] outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1">Contraseña (mínimo 6 caracteres)</label>
+                <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Contraseña (mínimo 6 caracteres)</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3 top-2.5 opacity-50" />
+                  <Lock className="w-4 h-4 absolute left-3.5 top-3 opacity-50" />
                   <input
                     type="password"
                     required
@@ -1141,19 +1176,19 @@ export default function AuroraLabsPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }}
-                    className="w-full pl-9 pr-3 py-2.5 rounded-xl border text-xs outline-none"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-[13px] outline-none"
                   />
                 </div>
               </div>
 
               {authError && (
-                <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs">
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
                   {authError}
                 </div>
               )}
 
               {authMsg && (
-                <div style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="p-2.5 rounded-xl border text-xs">
+                <div style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="p-3 rounded-xl border text-xs">
                   {authMsg}
                 </div>
               )}
@@ -1161,8 +1196,8 @@ export default function AuroraLabsPage() {
               <button
                 type="submit"
                 disabled={submittingAuth}
-                style={{ backgroundColor: t.primary, color: t.primaryText }}
-                className="w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-50 hover:opacity-95 transition"
+                style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }}
+                className="w-full py-2.5 rounded-xl text-[13px] font-display font-semibold flex items-center justify-center gap-2 disabled:opacity-50 hover:opacity-95 transition"
               >
                 {submittingAuth ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
                 {authMode === "login" ? "Entrar a mi Espacio de Trabajo" : "Registrar y Sincronizar en la Nube"}
@@ -1180,27 +1215,27 @@ export default function AuroraLabsPage() {
 
   return (
     <div
-      style={{ backgroundColor: t.bg, backgroundImage: t.auroraGlow, color: t.text }}
+      style={{ backgroundColor: t.bg, backgroundImage: t.pageAurora, color: t.text }}
       className="min-h-screen flex flex-col md:flex-row transition-colors duration-300"
     >
-      {mobileMenu && <div onClick={() => setMobileMenu(false)} className="fixed inset-0 bg-black/50 backdrop-blur-xs z-30 md:hidden" />}
+      {mobileMenu && <div onClick={() => setMobileMenu(false)} className="fixed inset-0 bg-black/55 backdrop-blur-sm z-30 md:hidden" />}
 
       <aside
         style={{ backgroundColor: t.sidebar, borderColor: t.border }}
         className={`fixed md:static inset-y-0 left-0 z-40 w-72 border-r flex flex-col justify-between p-4 transform transition-transform duration-200 ${mobileMenu ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
       >
         <div className="space-y-6 overflow-y-auto pr-0.5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pt-0.5">
             <div className="flex items-center gap-3">
               <div
-                style={{ backgroundImage: t.logoGradient, color: t.primaryText, boxShadow: t.activeShadow }}
+                style={{ backgroundImage: t.logoGradient, color: t.primaryText, boxShadow: t.primaryGlow }}
                 className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
               >
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="font-bold text-base tracking-tight leading-tight">Aurora Labs AI</h1>
-                <p style={{ color: t.muted }} className="text-[11px]">Educación Parvularia · Chile</p>
+                <h1 className="font-display font-bold text-[17px] leading-tight">Aurora Labs AI</h1>
+                <p style={{ color: t.muted }} className="text-[11px] font-medium">Educación Parvularia · Chile</p>
               </div>
             </div>
             <button type="button" onClick={() => setMobileMenu(false)} className="md:hidden p-1.5 rounded-lg">
@@ -1210,8 +1245,8 @@ export default function AuroraLabsPage() {
 
           <div>
             <div className="flex items-center justify-between mb-2.5 px-1">
-              <span style={{ color: t.muted }} className="text-[10px] font-semibold uppercase tracking-widest">Espacios de Trabajo</span>
-              <button type="button" onClick={() => setAddingWs(!addingWs)} style={{ color: t.primary }} className="text-xs flex items-center gap-1 font-semibold hover:opacity-80">
+              <span style={{ color: t.muted }} className="text-[10px] font-display font-bold uppercase tracking-[0.12em]">Espacios de Trabajo</span>
+              <button type="button" onClick={() => setAddingWs(!addingWs)} style={{ color: t.primary }} className="text-xs flex items-center gap-1 font-display font-semibold hover:opacity-80">
                 <Plus className="w-3.5 h-3.5" /> Nuevo
               </button>
             </div>
@@ -1238,15 +1273,22 @@ export default function AuroraLabsPage() {
                     type="button"
                     onClick={() => { setActiveWsId(ws.id); setMobileMenu(false); }}
                     style={{
+                      backgroundImage: isSelected ? t.wsActiveBg : "none",
                       backgroundColor: isSelected ? t.card : "transparent",
-                      borderColor: isSelected ? t.border : "transparent",
+                      borderColor: isSelected ? t.wsActiveBorder : "transparent",
                       boxShadow: isSelected ? t.cardShadow : "none"
                     }}
-                    className="w-full text-left p-2.5 rounded-xl border transition flex items-start gap-2.5 hover:opacity-95"
+                    className="relative overflow-hidden w-full text-left p-3 rounded-2xl border transition flex items-start gap-2.5 hover:opacity-95"
                   >
+                    {isSelected && (
+                      <span
+                        className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full"
+                        style={{ backgroundImage: t.logoGradient }}
+                      />
+                    )}
                     <FolderOpen className="w-4 h-4 mt-0.5 shrink-0" style={{ color: isSelected ? t.primary : t.muted }} />
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{ws.name}</div>
+                      <div className="font-display text-[13px] font-semibold truncate">{ws.name}</div>
                       <div style={{ color: t.muted }} className="text-[11px] truncate">{ws.sources.length} fuentes activas</div>
                     </div>
                   </button>
@@ -1256,7 +1298,7 @@ export default function AuroraLabsPage() {
           </div>
 
           <div>
-            <span style={{ color: t.muted }} className="block text-[10px] font-semibold uppercase tracking-widest mb-2.5 px-1">Módulos Pedagógicos</span>
+            <span style={{ color: t.muted }} className="block text-[10px] font-display font-bold uppercase tracking-[0.12em] mb-2.5 px-1">Módulos Pedagógicos</span>
             <nav className="space-y-1.5">
               {[
                 { id: "fuentes" as TabKey, label: "Documentos y Chat RAG", icon: BookOpen },
@@ -1273,12 +1315,12 @@ export default function AuroraLabsPage() {
                     onClick={() => { setActiveTab(nav.id); setMobileMenu(false); }}
                     style={{
                       backgroundImage: active ? t.activeBg : "none",
-                      backgroundColor: active ? "transparent" : "transparent",
+                      backgroundColor: "transparent",
                       borderColor: active ? t.activeBorder : "transparent",
                       boxShadow: active ? t.activeShadow : "none",
                       color: active ? (isDarkMode ? "#FFFFFF" : t.primary) : t.text
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition hover:opacity-90"
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border font-display text-[13px] font-medium transition hover:opacity-90"
                   >
                     <Icon className="w-4 h-4 shrink-0" style={{ color: active ? t.primary : t.muted }} />
                     <span>{nav.label}</span>
@@ -1299,7 +1341,7 @@ export default function AuroraLabsPage() {
               type="button"
               onClick={handleLogout}
               style={{ color: t.muted, borderColor: t.border, backgroundColor: t.inputBg }}
-              className="px-2.5 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1 hover:opacity-80 shrink-0"
+              className="px-2.5 py-1 rounded-xl border text-[11px] font-medium flex items-center gap-1 hover:opacity-80 shrink-0"
               title="Cerrar sesión"
             >
               <LogOut className="w-3 h-3" /> Salir
@@ -1318,29 +1360,43 @@ export default function AuroraLabsPage() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
+        {/* Cabecera con Aurora Boreal multicapa visible detrás de "Práctica Profesional (NT1)" */}
         <header
-          style={{ backgroundColor: t.headerBg, borderColor: t.border }}
-          className="h-16 border-b px-4 md:px-6 flex items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-md"
+          style={{ backgroundColor: t.headerBg }}
+          className="relative h-[76px] px-4 md:px-7 flex items-center justify-between gap-3 sticky top-0 z-20 backdrop-blur-xl"
         >
-          <div className="flex items-center gap-3 min-w-0">
+          {/* Capa aislada para las ondas de Aurora Boreal (no recorta el dropdown de temas) */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div
+              className="aurora-wave absolute -inset-x-10 -inset-y-6"
+              style={{ backgroundImage: `${t.headerAuroraA}, ${t.headerAuroraB}, ${t.headerAuroraC}` }}
+            />
+            <div
+              className="absolute bottom-0 inset-x-0 h-[1.5px]"
+              style={{ backgroundImage: t.headerBottomLine }}
+            />
+          </div>
+
+          <div className="relative z-10 flex items-center gap-3 min-w-0">
             <button type="button" onClick={() => setMobileMenu(true)} className="md:hidden p-1.5 rounded-lg">
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h2 className="text-sm md:text-base font-bold tracking-tight truncate">{currentWs.name}</h2>
-              <p style={{ color: t.muted }} className="text-[11px] truncate">{currentWs.subtitle}</p>
+              <h2 className="font-display text-base md:text-lg font-bold tracking-tight truncate">{currentWs.name}</h2>
+              <p style={{ color: t.muted }} className="text-xs font-medium truncate">{currentWs.subtitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+
+          <div className="relative z-10 flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleWebSearch}
               style={{
                 backgroundColor: webSearchEnabled ? t.soft : t.card,
                 color: webSearchEnabled ? t.primary : t.muted,
-                borderColor: webSearchEnabled ? t.activeBorder : t.border
+                borderColor: webSearchEnabled ? t.activeBorder : t.cardBorder
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-display font-semibold transition backdrop-blur-md"
               title="Activa o desactiva la búsqueda web Tavily en tiempo real"
             >
               <Globe className="w-3.5 h-3.5" />
@@ -1348,7 +1404,7 @@ export default function AuroraLabsPage() {
             </button>
             <span
               style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-semibold"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-display font-semibold backdrop-blur-md"
             >
               <Sparkles className="w-3.5 h-3.5" /> Gemini 3.5 Flash-Lite
             </span>
@@ -1356,13 +1412,13 @@ export default function AuroraLabsPage() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 md:p-7 max-w-[1380px] w-full mx-auto">
           {activeTab === "fuentes" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-5 space-y-3.5">
+              <div className="lg:col-span-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold tracking-tight">Fuentes ({activeSources.length}/{currentWs.sources.length})</h3>
+                    <h3 className="font-display text-[15px] font-bold tracking-tight">Fuentes ({activeSources.length}/{currentWs.sources.length})</h3>
                   </div>
                   <div className="flex gap-2">
                     <input
@@ -1377,8 +1433,8 @@ export default function AuroraLabsPage() {
                       type="button"
                       disabled={uploadingFile}
                       onClick={() => fileInputRef.current?.click()}
-                      style={{ backgroundColor: t.card, borderColor: t.border, color: t.text }}
-                      className="px-3 py-1.5 rounded-xl border text-xs font-medium hover:opacity-85 flex items-center gap-1.5 disabled:opacity-50 transition"
+                      style={{ backgroundColor: t.card, borderColor: t.cardBorder, color: t.text, boxShadow: t.cardShadow }}
+                      className="px-3.5 py-2 rounded-xl border text-xs font-display font-semibold hover:opacity-90 flex items-center gap-1.5 disabled:opacity-50 transition"
                       title="Soporta PDF, Excel (.xlsx/.xls/.csv), Word (.docx), PowerPoint (.pptx) y texto"
                     >
                       {uploadingFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" style={{ color: t.primary }} />}
@@ -1387,22 +1443,22 @@ export default function AuroraLabsPage() {
                     <button
                       type="button"
                       onClick={() => setShowDocForm(!showDocForm)}
-                      style={{ backgroundColor: t.primary, color: t.primaryText }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 shadow-sm hover:opacity-95 transition"
+                      style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }}
+                      className="px-3.5 py-2 rounded-xl text-xs font-display font-bold flex items-center gap-1 hover:opacity-95 transition"
                     >
                       <Plus className="w-3.5 h-3.5" /> Apunte
                     </button>
                   </div>
                 </div>
 
-                <p style={{ color: t.muted }} className="text-[11px]">
+                <p style={{ color: t.muted }} className="text-xs leading-relaxed">
                   Formatos: PDF, Excel (.xlsx, .xls, .csv), Word (.docx), PowerPoint (.pptx) y texto.
                 </p>
 
                 {uploadNotice && (
                   <div
                     style={uploadNotice.type === "ok" ? { backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder } : undefined}
-                    className={`p-3 rounded-xl border text-[11px] flex items-center justify-between gap-2 ${uploadNotice.type === "err" ? "bg-red-500/10 border-red-500/30 text-red-500" : ""}`}
+                    className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${uploadNotice.type === "err" ? "bg-red-500/10 border-red-500/30 text-red-400" : ""}`}
                   >
                     <span>{uploadNotice.text}</span>
                     <button type="button" onClick={() => setUploadNotice(null)} className="opacity-70 hover:opacity-100">
@@ -1412,14 +1468,14 @@ export default function AuroraLabsPage() {
                 )}
 
                 {showDocForm && (
-                  <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-4 rounded-2xl border space-y-3">
+                  <div style={cardSurfaceStyle} className="p-4 rounded-2xl border space-y-3">
                     <input
                       type="text"
                       value={docTitle}
                       onChange={(e) => setDocTitle(e.target.value)}
                       placeholder="Título (ej: Diagnóstico Fonoaudiológico)"
                       style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }}
-                      className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none"
                     />
                     <textarea
                       rows={4}
@@ -1427,11 +1483,11 @@ export default function AuroraLabsPage() {
                       onChange={(e) => setDocContent(e.target.value)}
                       placeholder="Pega aquí el texto de tus BCEP, informe, pauta o artículo..."
                       style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }}
-                      className="w-full px-3 py-2 rounded-xl border text-xs outline-none"
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none leading-relaxed"
                     />
                     <div className="flex justify-end gap-2">
-                      <button type="button" onClick={() => setShowDocForm(false)} style={{ color: t.muted }} className="px-3 py-1.5 text-xs">Cancelar</button>
-                      <button type="button" onClick={handleAddSource} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-3.5 py-1.5 rounded-xl text-xs font-semibold">Guardar en Nube</button>
+                      <button type="button" onClick={() => setShowDocForm(false)} style={{ color: t.muted }} className="px-3 py-1.5 text-xs font-medium">Cancelar</button>
+                      <button type="button" onClick={handleAddSource} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2 rounded-xl text-xs font-display font-semibold">Guardar en Nube</button>
                     </div>
                   </div>
                 )}
@@ -1441,7 +1497,7 @@ export default function AuroraLabsPage() {
                     const enabled = !disabledSourceIds[src.id];
                     const badge = getTagBadgeStyle(src.tag, isDarkMode, t.soft, t.primary);
                     return (
-                      <div key={src.id} className="flex items-center gap-2.5">
+                      <div key={src.id} className="flex items-center gap-3">
                         <button
                           type="button"
                           onClick={() => toggleSourceEnabled(src.id)}
@@ -1450,7 +1506,7 @@ export default function AuroraLabsPage() {
                             borderColor: enabled ? t.primary : t.border,
                             color: t.primary
                           }}
-                          className="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition"
+                          className="w-[18px] h-[18px] rounded-md border flex items-center justify-center shrink-0 transition"
                           title={enabled ? "Incluida en el contexto de Aurora (clic para excluir)" : "Excluida del contexto (clic para activar)"}
                         >
                           {enabled && <Check className="w-3 h-3 stroke-[2.8]" />}
@@ -1458,34 +1514,32 @@ export default function AuroraLabsPage() {
 
                         <div
                           style={{
-                            backgroundColor: t.card,
-                            borderColor: enabled ? t.border : t.border,
-                            boxShadow: t.cardShadow,
-                            opacity: enabled ? 1 : 0.52
+                            ...cardSurfaceStyle,
+                            opacity: enabled ? 1 : 0.5
                           }}
-                          className="flex-1 min-w-0 p-4 rounded-2xl border space-y-2 transition"
+                          className="aurora-card flex-1 min-w-0 p-4 rounded-2xl border space-y-2.5"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0 space-y-1.5">
                               <span
-                                style={{ backgroundColor: badge.bg, color: badge.color }}
-                                className="inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-semibold"
+                                style={{ backgroundColor: badge.bg, color: badge.color, borderColor: badge.border }}
+                                className="inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-display font-semibold"
                               >
                                 {src.tag}
                               </span>
-                              <h4 className="text-[13px] font-bold leading-snug break-words">{src.title}</h4>
+                              <h4 className="font-display text-[14px] font-bold leading-snug break-words">{src.title}</h4>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleDeleteSource(src.id)}
                               style={{ color: t.muted }}
-                              className="p-1.5 rounded-lg hover:text-red-400 shrink-0 transition"
+                              className="p-1.5 rounded-xl hover:text-red-400 shrink-0 transition"
                               title="Eliminar fuente"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <p style={{ color: t.muted }} className="text-xs line-clamp-3 leading-relaxed">{src.content}</p>
+                          <p style={{ color: t.muted }} className="text-[12.5px] line-clamp-3 leading-relaxed">{src.content}</p>
                         </div>
                       </div>
                     );
@@ -1499,36 +1553,39 @@ export default function AuroraLabsPage() {
                   onClick={() => fileInputRef.current?.click()}
                   style={{
                     backgroundColor: isDragging ? t.soft : t.dropzoneBg,
-                    borderColor: isDragging ? t.primary : t.border
+                    borderColor: isDragging ? t.primary : t.cardBorder
                   }}
-                  className="rounded-2xl border border-dashed p-6 text-center cursor-pointer transition hover:opacity-90 flex flex-col items-center justify-center gap-2"
+                  className="aurora-card rounded-2xl border border-dashed p-6 text-center cursor-pointer flex flex-col items-center justify-center gap-2"
                 >
                   <div
-                    style={{ backgroundColor: t.soft, color: t.primary }}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center"
+                    style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }}
+                    className="w-10 h-10 rounded-2xl border flex items-center justify-center"
                   >
                     {uploadingFile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   </div>
-                  <p className="text-xs font-medium">
+                  <p className="font-display text-[13px] font-semibold">
                     {isDragging ? "Suelta tus archivos para analizarlos" : "Arrastra PDF, Word, Excel o PowerPoint aquí"}
                   </p>
-                  <span style={{ color: t.muted }} className="text-[11px]">o haz clic para explorar en tu equipo</span>
+                  <span style={{ color: t.muted }} className="text-xs">o haz clic para explorar en tu equipo</span>
                 </div>
               </div>
 
               <div
-                style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }}
-                className="lg:col-span-7 rounded-2xl border flex flex-col h-[580px] lg:h-[calc(100vh-7.5rem)] lg:min-h-[540px]"
+                style={cardSurfaceStyle}
+                className="lg:col-span-7 rounded-3xl border flex flex-col h-[590px] lg:h-[calc(100vh-8.2rem)] lg:min-h-[550px] overflow-hidden"
               >
-                <div style={{ borderColor: t.border }} className="px-4 py-3.5 border-b flex items-center justify-between gap-2">
+                <div style={{ borderColor: t.border }} className="px-5 py-4 border-b flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
+                    <div style={{ backgroundImage: t.logoGradient, color: t.primaryText }} className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                       <Bot className="w-4 h-4" />
                     </div>
-                    <span className="text-xs font-bold tracking-tight truncate">Aurora</span>
+                    <div className="min-w-0">
+                      <span className="font-display text-sm font-bold tracking-tight block leading-tight">Aurora</span>
+                      <span style={{ color: t.muted }} className="text-[11px] block">Asistente pedagógico contextual</span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span style={{ color: t.muted }} className="text-[11px] hidden sm:inline">
+                    <span style={{ color: t.muted, backgroundColor: t.inputBg, borderColor: t.border }} className="text-[11px] hidden sm:inline px-2.5 py-1 rounded-full border font-medium">
                       {webSearchEnabled ? "Web Tavily activa" : "Historial guardado"}
                     </span>
                     {messages.length > 1 && (
@@ -1536,7 +1593,7 @@ export default function AuroraLabsPage() {
                         type="button"
                         onClick={handleClearChat}
                         style={{ color: t.muted, borderColor: t.border, backgroundColor: t.inputBg }}
-                        className="px-2.5 py-1 rounded-lg border text-[10px] font-medium flex items-center gap-1 hover:opacity-80"
+                        className="px-2.5 py-1 rounded-xl border text-[11px] font-medium flex items-center gap-1 hover:opacity-80"
                         title="Vaciar historial de este espacio de trabajo"
                       >
                         <RotateCcw className="w-3 h-3" /> Limpiar
@@ -1545,7 +1602,7 @@ export default function AuroraLabsPage() {
                   </div>
                 </div>
 
-                <div className="flex-1 p-4 md:p-5 overflow-y-auto space-y-4">
+                <div className="flex-1 p-5 overflow-y-auto space-y-4">
                   {loadingHistory ? (
                     <div style={{ color: t.muted }} className="flex items-center gap-2 text-xs">
                       <Loader2 className="w-4 h-4 animate-spin" /> Recuperando historial de conversación...
@@ -1555,22 +1612,24 @@ export default function AuroraLabsPage() {
                       {messages.map((m, idx) => (
                         <div key={m.id || idx} className={`flex gap-3 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
                           {m.role === "assistant" && (
-                            <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
+                            <div style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5">
                               <Bot className="w-4 h-4" />
                             </div>
                           )}
                           <div
                             style={{
                               backgroundColor: m.role === "user" ? t.primary : t.bubbleBg,
-                              color: m.role === "user" ? t.primaryText : t.text
+                              color: m.role === "user" ? t.primaryText : t.text,
+                              borderColor: m.role === "user" ? "transparent" : t.cardBorder,
+                              boxShadow: m.role === "user" ? t.primaryGlow : "none"
                             }}
-                            className="max-w-[84%] rounded-2xl px-4 py-3 text-[13px] leading-relaxed whitespace-pre-wrap"
+                            className="max-w-[84%] rounded-2xl border px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap"
                           >
                             <div>{m.text}</div>
                             {m.role === "assistant" && <WebSourcesList sources={m.webSources} />}
                           </div>
                           {m.role === "user" && (
-                            <div style={{ backgroundColor: t.soft, color: t.primary }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5">
+                            <div style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5">
                               <User className="w-4 h-4" />
                             </div>
                           )}
@@ -1578,16 +1637,17 @@ export default function AuroraLabsPage() {
                       ))}
 
                       {messages.length === 1 && !loadingChat && (
-                        <div className="pl-10 flex flex-wrap gap-2">
+                        <div className="pl-11 flex flex-wrap gap-2">
                           {QUICK_PROMPTS.map((qp) => (
                             <button
                               key={qp.label}
                               type="button"
                               onClick={() => handleSendChat(qp.prompt)}
-                              style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }}
-                              className="px-3 py-1.5 rounded-full border text-xs font-medium hover:opacity-85 transition"
+                              style={{ backgroundColor: t.inputBg, borderColor: t.cardBorder, color: t.text }}
+                              className="aurora-card inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border font-display text-xs font-medium hover:opacity-90"
                             >
-                              {qp.label}
+                              <Sparkles className="w-3 h-3" style={{ color: t.primary }} />
+                              <span>{qp.label}</span>
                             </button>
                           ))}
                         </div>
@@ -1595,7 +1655,7 @@ export default function AuroraLabsPage() {
                     </>
                   )}
                   {loadingChat && (
-                    <div style={{ color: t.muted }} className="flex items-center gap-2 text-xs pl-10">
+                    <div style={{ color: t.muted }} className="flex items-center gap-2 text-xs pl-11">
                       <Loader2 className="w-4 h-4 animate-spin" style={{ color: t.primary }} />
                       {webSearchEnabled ? "Buscando en internet (Tavily) y analizando fuentes..." : "Analizando fuentes e historial con Gemini..."}
                     </div>
@@ -1603,38 +1663,43 @@ export default function AuroraLabsPage() {
                   <div ref={chatEndRef} />
                 </div>
 
-                <div style={{ borderColor: t.border }} className="p-3.5 border-t flex gap-2.5">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSendChat()}
-                    placeholder="Pregunta sobre tus documentos..."
-                    style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }}
-                    className="flex-1 px-4 py-2.5 rounded-xl border text-xs outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleSendChat()}
-                    disabled={loadingChat}
-                    style={{ backgroundColor: t.primary, color: t.primaryText }}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 hover:opacity-95 transition"
+                <div style={{ borderColor: t.border }} className="p-4 border-t">
+                  <div
+                    style={{ backgroundColor: t.inputBg, borderColor: t.cardBorder }}
+                    className="flex items-center gap-2 p-1.5 pl-4 rounded-2xl border"
                   >
-                    <Send className="w-3.5 h-3.5" /> Enviar
-                  </button>
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleSendChat()}
+                      placeholder="Pregunta sobre tus documentos..."
+                      style={{ color: t.text }}
+                      className="flex-1 bg-transparent py-2 text-[13.5px] outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleSendChat()}
+                      disabled={loadingChat}
+                      style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }}
+                      className="px-4 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 hover:opacity-95 transition"
+                    >
+                      <Send className="w-3.5 h-3.5" /> Enviar
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
           {activeTab === "planificacion" && (
-            <div className="space-y-4">
-              <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-5 rounded-2xl border space-y-4">
-                <h3 className="text-sm font-bold">Generador de Planificación Curricular (BCEP + DUA)</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="space-y-5">
+              <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-4">
+                <h3 className="font-display text-base font-bold">Generador de Planificación Curricular (BCEP + DUA)</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1.5">Nivel Educativo</label>
-                    <select value={nivel} onChange={(e) => setNivel(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3 py-2.5 rounded-xl border text-xs outline-none">
+                    <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Nivel Educativo</label>
+                    <select value={nivel} onChange={(e) => setNivel(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none">
                       <option>Sala Cuna Menor</option>
                       <option>Sala Cuna Mayor</option>
                       <option>Nivel Medio Menor</option>
@@ -1644,38 +1709,38 @@ export default function AuroraLabsPage() {
                     </select>
                   </div>
                   <div>
-                    <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1.5">Ámbito de Experiencias</label>
-                    <select value={ambito} onChange={(e) => setAmbito(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3 py-2.5 rounded-xl border text-xs outline-none">
+                    <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Ámbito de Experiencias</label>
+                    <select value={ambito} onChange={(e) => setAmbito(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none">
                       <option>Desarrollo Personal y Social</option>
                       <option>Comunicación Integral</option>
                       <option>Interacción y Comprensión del Entorno</option>
                     </select>
                   </div>
                   <div>
-                    <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1.5">Núcleo de Aprendizaje</label>
-                    <input type="text" value={nucleo} onChange={(e) => setNucleo(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3 py-2.5 rounded-xl border text-xs outline-none" />
+                    <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Núcleo de Aprendizaje</label>
+                    <input type="text" value={nucleo} onChange={(e) => setNucleo(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none" />
                   </div>
                 </div>
                 <div>
-                  <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1.5">Objetivo de Aprendizaje (OA) y Contexto</label>
-                  <textarea rows={2} value={oaDetalle} onChange={(e) => setOaDetalle(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none" />
+                  <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Objetivo de Aprendizaje (OA) y Contexto</label>
+                  <textarea rows={2} value={oaDetalle} onChange={(e) => setOaDetalle(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none leading-relaxed" />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button type="button" onClick={handleGeneratePlan} disabled={loadingPlan} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button type="button" onClick={handleGeneratePlan} disabled={loadingPlan} style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }} className="px-4 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
                     {loadingPlan ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                     {loadingPlan ? "Diseñando experiencia BCEP..." : "Generar Planificación con IA"}
                   </button>
                   {planOutput && (
-                    <button type="button" onClick={() => exportToWord("Planificacion_BCEP", `Planificación ${nivel} - ${nucleo}`, planOutput)} style={{ backgroundColor: t.soft, color: t.primary }} className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <button type="button" onClick={() => exportToWord("Planificacion_BCEP", `Planificación ${nivel} - ${nucleo}`, planOutput)} style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="px-4 py-2.5 rounded-xl border font-display text-xs font-semibold flex items-center gap-1.5">
                       <Download className="w-3.5 h-3.5" /> Descargar Word (.doc)
                     </button>
                   )}
                 </div>
               </div>
               {planOutput && (
-                <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-5 rounded-2xl border space-y-2.5">
-                  <span style={{ color: t.muted }} className="text-[11px] font-semibold">Resultado editable:</span>
-                  <textarea rows={16} value={planOutput} onChange={(e) => setPlanOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-xl border text-[13px] leading-relaxed outline-none" />
+                <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-3">
+                  <span style={{ color: t.muted }} className="text-xs font-display font-semibold">Resultado editable:</span>
+                  <textarea rows={16} value={planOutput} onChange={(e) => setPlanOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
                   <WebSourcesList sources={planSources} />
                 </div>
               )}
@@ -1683,26 +1748,26 @@ export default function AuroraLabsPage() {
           )}
 
           {activeTab === "evaluacion" && (
-            <div className="space-y-4">
-              <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-5 rounded-2xl border space-y-3.5">
-                <h3 className="text-sm font-bold">Evaluación Auténtica e Informes al Hogar</h3>
-                <p style={{ color: t.muted }} className="text-xs">Ingresa registros anecdóticos, listas de cotejo o notas de observación (usa iniciales en lugar de nombres reales).</p>
-                <textarea rows={4} value={evalInput} onChange={(e) => setEvalInput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-3.5 rounded-xl border text-xs outline-none" />
+            <div className="space-y-5">
+              <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-4">
+                <h3 className="font-display text-base font-bold">Evaluación Auténtica e Informes al Hogar</h3>
+                <p style={{ color: t.muted }} className="text-xs leading-relaxed">Ingresa registros anecdóticos, listas de cotejo o notas de observación (usa iniciales en lugar de nombres reales).</p>
+                <textarea rows={4} value={evalInput} onChange={(e) => setEvalInput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13px] outline-none leading-relaxed" />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button type="button" onClick={handleGenerateEval} disabled={loadingEval} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
+                  <button type="button" onClick={handleGenerateEval} disabled={loadingEval} style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }} className="px-4 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
                     {loadingEval ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                     {loadingEval ? "Redactando informe..." : "Generar Análisis e Informe al Hogar"}
                   </button>
                   {evalOutput && (
-                    <button type="button" onClick={() => exportToWord("Informe_Evaluacion_Hogar", "Análisis Técnico e Informe al Hogar", evalOutput)} style={{ backgroundColor: t.soft, color: t.primary }} className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <button type="button" onClick={() => exportToWord("Informe_Evaluacion_Hogar", "Análisis Técnico e Informe al Hogar", evalOutput)} style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="px-4 py-2.5 rounded-xl border font-display text-xs font-semibold flex items-center gap-1.5">
                       <Download className="w-3.5 h-3.5" /> Descargar Word (.doc)
                     </button>
                   )}
                 </div>
               </div>
               {evalOutput && (
-                <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-5 rounded-2xl border space-y-2.5">
-                  <textarea rows={14} value={evalOutput} onChange={(e) => setEvalOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-xl border text-[13px] leading-relaxed outline-none" />
+                <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-3">
+                  <textarea rows={14} value={evalOutput} onChange={(e) => setEvalOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
                   <WebSourcesList sources={evalSources} />
                 </div>
               )}
@@ -1710,33 +1775,33 @@ export default function AuroraLabsPage() {
           )}
 
           {activeTab === "portafolio" && (
-            <div className="space-y-4">
-              <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-5 rounded-2xl border space-y-3.5">
-                <h3 className="text-sm font-bold">Asistente de Portafolio Docente (MBE EP) y Tesis (APA 7)</h3>
+            <div className="space-y-5">
+              <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-4">
+                <h3 className="font-display text-base font-bold">Asistente de Portafolio Docente (MBE EP) y Tesis (APA 7)</h3>
                 <div>
-                  <label style={{ color: t.muted }} className="block text-[11px] font-semibold mb-1.5">Tipo de Redacción Académica</label>
-                  <select value={portTipo} onChange={(e) => setPortTipo(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3 py-2.5 rounded-xl border text-xs outline-none">
+                  <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Tipo de Redacción Académica</label>
+                  <select value={portTipo} onChange={(e) => setPortTipo(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none">
                     <option>Reflexión Pedagógica Portafolio (MBE EP)</option>
                     <option>Redacción Marco Teórico / Capítulo Tesis (APA 7)</option>
                     <option>Análisis de Resultados y Discusión Pedagógica</option>
                   </select>
                 </div>
-                <textarea rows={4} value={portInput} onChange={(e) => setPortInput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-3.5 rounded-xl border text-xs outline-none" />
+                <textarea rows={4} value={portInput} onChange={(e) => setPortInput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13px] outline-none leading-relaxed" />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button type="button" onClick={handleGeneratePortafolio} disabled={loadingPort} style={{ backgroundColor: t.primary, color: t.primaryText }} className="px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
+                  <button type="button" onClick={handleGeneratePortafolio} disabled={loadingPort} style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }} className="px-4 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
                     {loadingPort ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                     {loadingPort ? "Redactando con citas APA 7..." : "Redactar Texto Académico"}
                   </button>
                   {portOutput && (
-                    <button type="button" onClick={() => exportToWord("Portafolio_Tesis_APA7", portTipo, portOutput)} style={{ backgroundColor: t.soft, color: t.primary }} className="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                    <button type="button" onClick={() => exportToWord("Portafolio_Tesis_APA7", portTipo, portOutput)} style={{ backgroundColor: t.soft, color: t.primary, borderColor: t.activeBorder }} className="px-4 py-2.5 rounded-xl border font-display text-xs font-semibold flex items-center gap-1.5">
                       <Download className="w-3.5 h-3.5" /> Descargar Word (.doc)
                     </button>
                   )}
                 </div>
               </div>
               {portOutput && (
-                <div style={{ backgroundColor: t.card, borderColor: t.border, boxShadow: t.cardShadow }} className="p-5 rounded-2xl border space-y-2.5">
-                  <textarea rows={15} value={portOutput} onChange={(e) => setPortOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-xl border text-[13px] leading-relaxed outline-none" />
+                <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-3">
+                  <textarea rows={15} value={portOutput} onChange={(e) => setPortOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
                   <WebSourcesList sources={portSources} />
                 </div>
               )}
