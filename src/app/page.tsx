@@ -12,6 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { extractTextFromFile } from "@/lib/fileParser";
 import { marked } from "marked";
 import MarkdownView from "@/components/MarkdownView";
+import { BCEP_STRUCTURE, getNivelInfo, getOaSuggestions } from "@/lib/bcepCatalog";
 
 type TabKey = "fuentes" | "planificacion" | "evaluacion" | "portafolio";
 
@@ -83,7 +84,7 @@ interface ColorPreset {
 
 const WELCOME_MSG: ChatMsg = {
   role: "assistant",
-  text: "¡Hola! Ya estoy conectado a Aurora Labs AI con tus fuentes sincronizadas (PDF, Excel, Word, PowerPoint y apuntes) y acceso a Búsqueda Web Tavily. Pregúntame sobre tus documentos o cualquier tema pedagógico abierto."
+  text: "¡Hola! ¿En qué trabajamos hoy? Pregúntame sobre tus documentos o cualquier tema de Educación Parvularia."
 };
 
 const QUICK_PROMPTS = [
@@ -364,7 +365,15 @@ export default function AuroraLabsPage() {
   const [nivel, setNivel] = useState("NT1 (Pre-Kínder)");
   const [ambito, setAmbito] = useState("Comunicación Integral");
   const [nucleo, setNucleo] = useState("Lenguaje Verbal");
-  const [oaDetalle, setOaDetalle] = useState("OA 3: Descubrir en contextos lúdicos atributos fonológicos de palabras conocidas (segmentación silábica).");
+  const [oaDetalle, setOaDetalle] = useState(() => getOaSuggestions("NT1 (Pre-Kínder)", "Lenguaje Verbal")[0]);
+  const [oaCustomEdited, setOaCustomEdited] = useState(false);
+
+  useEffect(() => {
+    if (!oaCustomEdited) {
+      const suggestions = getOaSuggestions(nivel, nucleo);
+      if (suggestions.length > 0) setOaDetalle(suggestions[0]);
+    }
+  }, [nivel, nucleo, oaCustomEdited]);
   const [planOutput, setPlanOutput] = useState("");
   const [editMode, setEditMode] = useState<{ plan: boolean; eval: boolean; port: boolean }>({ plan: false, eval: false, port: false });
   const [planSources, setPlanSources] = useState<WebSource[]>([]);
@@ -762,7 +771,14 @@ export default function AuroraLabsPage() {
     setLoadingPlan(true);
     setPlanSources([]);
     try {
-      const prompt = `Genera una planificación pedagógica completa y detallada para Educación Parvularia en Chile con los siguientes parámetros:\n- Nivel: ${nivel}\n- Ámbito: ${ambito}\n- Núcleo: ${nucleo}\n- Objetivo de Aprendizaje (OA): ${oaDetalle}\nArticula con el diagnóstico y fuentes del espacio de trabajo y enriquece con orientaciones didácticas BCEP/DUA.`;
+      const nivelInfo = getNivelInfo(nivel);
+      const prompt = `Genera una planificación pedagógica completa para Educación Parvularia en Chile con estos parámetros:
+- Nivel: ${nivel} (${nivelInfo.tramo} · ${nivelInfo.edad})
+- Foco evolutivo del nivel: ${nivelInfo.enfoque}
+- Ámbito BCEP: ${ambito}
+- Núcleo BCEP: ${nucleo}
+- Objetivo de Aprendizaje (OA) y contexto: ${oaDetalle}
+Articula con un OAT transversal de Desarrollo Personal y Social, las fuentes activas del espacio de trabajo y estrategias DUA.`;
       const { text, webSources } = await callAI("planificacion", prompt);
       setPlanOutput(text);
       setPlanSources(webSources);
@@ -778,7 +794,7 @@ export default function AuroraLabsPage() {
     setLoadingEval(true);
     setEvalSources([]);
     try {
-      const prompt = `Analiza los siguientes registros de observación/evaluación y redacta: 1) Análisis Técnico Pedagógico Grupal por núcleo BCEP, y 2) Informe al Hogar cercano y empático centrado en fortalezas con sugerencia lúdica para la familia:\n\n${evalInput}`;
+      const prompt = `Analiza los siguientes registros de observación/evaluación considerando todos los ámbitos y núcleos BCEP 2018 (incluido Pensamiento Matemático) según el tramo evolutivo correspondiente y redacta: 1) Análisis Técnico Pedagógico Grupal por núcleo BCEP, y 2) Informe al Hogar cercano y empático centrado en fortalezas con sugerencia lúdica para la familia:\n\n${evalInput}`;
       const { text, webSources } = await callAI("evaluacion", prompt);
       setEvalOutput(text);
       setEvalSources(webSources);
@@ -1724,7 +1740,7 @@ export default function AuroraLabsPage() {
                   </div>
                   <div>
                     <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Ámbito de Experiencias</label>
-                    <select value={ambito} onChange={(e) => setAmbito(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none">
+                    <select value={ambito} onChange={(e) => { const next = e.target.value; setAmbito(next); const list = BCEP_STRUCTURE[next] || []; if (list.length > 0) setNucleo(list[0]); }} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none">
                       <option>Desarrollo Personal y Social</option>
                       <option>Comunicación Integral</option>
                       <option>Interacción y Comprensión del Entorno</option>
@@ -1732,12 +1748,56 @@ export default function AuroraLabsPage() {
                   </div>
                   <div>
                     <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Núcleo de Aprendizaje</label>
-                    <input type="text" value={nucleo} onChange={(e) => setNucleo(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none" />
+                    <select value={nucleo} onChange={(e) => setNucleo(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none">
+                      {(BCEP_STRUCTURE[ambito] || []).map((n) => (
+                        <option key={n} value={n}>{n}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
                 <div>
                   <label style={{ color: t.muted }} className="block text-xs font-medium mb-1.5">Objetivo de Aprendizaje (OA) y Contexto</label>
-                  <textarea rows={2} value={oaDetalle} onChange={(e) => setOaDetalle(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none leading-relaxed" />
+                  <textarea rows={2} value={oaDetalle} onChange={(e) => { setOaDetalle(e.target.value); setOaCustomEdited(e.target.value.trim().length > 0); }} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full px-3.5 py-2.5 rounded-xl border text-[13px] outline-none leading-relaxed" />
+                  <div className="mt-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: t.muted }} className="text-[11px] font-medium">
+                        Sugerencias de OA para {nivel} · {nucleo}:
+                      </span>
+                      {oaCustomEdited && (
+                        <button
+                          type="button"
+                          onClick={() => setOaCustomEdited(false)}
+                          style={{ color: t.primary }}
+                          className="text-[11px] font-semibold hover:underline"
+                        >
+                          Sincronizar con nivel
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {getOaSuggestions(nivel, nucleo).map((sug, idx) => {
+                        const isSelected = oaDetalle.trim() === sug.trim();
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setOaDetalle(sug);
+                              setOaCustomEdited(false);
+                            }}
+                            style={{
+                              backgroundColor: isSelected ? t.soft : "transparent",
+                              borderColor: isSelected ? t.primary : t.border,
+                              color: isSelected ? t.primary : t.muted
+                            }}
+                            className="text-left px-2.5 py-1.5 rounded-lg border text-[11px] leading-snug hover:opacity-90 transition"
+                          >
+                            {sug}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button type="button" onClick={handleGeneratePlan} disabled={loadingPlan} style={{ backgroundColor: t.primary, color: t.primaryText, boxShadow: t.primaryGlow }} className="px-4 py-2.5 rounded-xl font-display text-xs font-bold flex items-center gap-2 disabled:opacity-50 hover:opacity-95 transition">
