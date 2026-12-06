@@ -10,6 +10,8 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { extractTextFromFile } from "@/lib/fileParser";
+import { marked } from "marked";
+import MarkdownView from "@/components/MarkdownView";
 
 type TabKey = "fuentes" | "planificacion" | "evaluacion" | "portafolio";
 
@@ -364,6 +366,7 @@ export default function AuroraLabsPage() {
   const [nucleo, setNucleo] = useState("Lenguaje Verbal");
   const [oaDetalle, setOaDetalle] = useState("OA 3: Descubrir en contextos lúdicos atributos fonológicos de palabras conocidas (segmentación silábica).");
   const [planOutput, setPlanOutput] = useState("");
+  const [editMode, setEditMode] = useState<{ plan: boolean; eval: boolean; port: boolean }>({ plan: false, eval: false, port: false });
   const [planSources, setPlanSources] = useState<WebSource[]>([]);
   const [loadingPlan, setLoadingPlan] = useState(false);
 
@@ -936,7 +939,8 @@ export default function AuroraLabsPage() {
   };
 
   const exportToWord = (filename: string, title: string, bodyText: string) => {
-    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${title}</title></head><body style="font-family:Calibri,Arial,sans-serif;line-height:1.5;"><h2>${title}</h2><p><strong>Espacio de trabajo:</strong> ${currentWs.name}</p><hr/><div style="white-space:pre-wrap;">${bodyText}</div></body></html>`;
+    const renderedHtml = marked.parse(bodyText, { async: false }) as string;
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5;color:#1e293b}h1,h2,h3{color:#0f172a;margin-top:12pt;margin-bottom:6pt}ul,ol{margin-left:18pt}li{margin-bottom:4pt}table{border-collapse:collapse;width:100%;margin:10pt 0}th,td{border:1px solid #cbd5e1;padding:6pt 8pt;text-align:left;vertical-align:top}th{background-color:#f1f5f9;font-weight:bold}</style></head><body style="font-family:Calibri,Arial,sans-serif;line-height:1.5;"><h2>${title}</h2><p><strong>Espacio de trabajo:</strong> ${currentWs.name}</p><hr/><div style="">${renderedHtml}</div></body></html>`;
     const blob = new Blob(["\ufeff", html], { type: "application/msword" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1625,7 +1629,17 @@ export default function AuroraLabsPage() {
                             }}
                             className="max-w-[84%] rounded-2xl border px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap"
                           >
-                            <div>{m.text}</div>
+                            {m.role === "assistant" ? (
+                      <MarkdownView
+                        content={m.text}
+                        primaryColor={t.primary}
+                        borderColor={t.border}
+                        softBg={t.soft}
+                        mutedColor={t.muted}
+                      />
+                    ) : (
+                      <div className="whitespace-pre-wrap">{m.text}</div>
+                    )}
                             {m.role === "assistant" && <WebSourcesList sources={m.webSources} />}
                           </div>
                           {m.role === "user" && (
@@ -1740,7 +1754,34 @@ export default function AuroraLabsPage() {
               {planOutput && (
                 <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-3">
                   <span style={{ color: t.muted }} className="text-xs font-display font-semibold">Resultado editable:</span>
-                  <textarea rows={16} value={planOutput} onChange={(e) => setPlanOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
+                  <>
+                  <div className="flex items-center justify-end mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditMode((prev) => ({ ...prev, plan: !prev.plan }))}
+                      style={{ backgroundColor: t.soft, color: t.primary }}
+                      className="px-3 py-1 rounded-lg text-[11px] font-semibold hover:opacity-85 transition"
+                    >
+                      {editMode.plan ? "Ver formateado" : "Editar texto"}
+                    </button>
+                  </div>
+                  {editMode.plan ? (
+                    <textarea rows={16} value={planOutput} onChange={(e) => setPlanOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
+                  ) : (
+                    <div
+                      style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }}
+                      className="w-full p-4 rounded-xl border"
+                    >
+                      <MarkdownView
+                        content={planOutput}
+                        primaryColor={t.primary}
+                        borderColor={t.border}
+                        softBg={t.soft}
+                        mutedColor={t.muted}
+                      />
+                    </div>
+                  )}
+                </>
                   <WebSourcesList sources={planSources} />
                 </div>
               )}
@@ -1767,7 +1808,34 @@ export default function AuroraLabsPage() {
               </div>
               {evalOutput && (
                 <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-3">
-                  <textarea rows={14} value={evalOutput} onChange={(e) => setEvalOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
+                  <>
+                  <div className="flex items-center justify-end mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditMode((prev) => ({ ...prev, eval: !prev.eval }))}
+                      style={{ backgroundColor: t.soft, color: t.primary }}
+                      className="px-3 py-1 rounded-lg text-[11px] font-semibold hover:opacity-85 transition"
+                    >
+                      {editMode.eval ? "Ver formateado" : "Editar texto"}
+                    </button>
+                  </div>
+                  {editMode.eval ? (
+                    <textarea rows={14} value={evalOutput} onChange={(e) => setEvalOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
+                  ) : (
+                    <div
+                      style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }}
+                      className="w-full p-4 rounded-xl border"
+                    >
+                      <MarkdownView
+                        content={evalOutput}
+                        primaryColor={t.primary}
+                        borderColor={t.border}
+                        softBg={t.soft}
+                        mutedColor={t.muted}
+                      />
+                    </div>
+                  )}
+                </>
                   <WebSourcesList sources={evalSources} />
                 </div>
               )}
@@ -1801,7 +1869,34 @@ export default function AuroraLabsPage() {
               </div>
               {portOutput && (
                 <div style={cardSurfaceStyle} className="p-6 rounded-3xl border space-y-3">
-                  <textarea rows={15} value={portOutput} onChange={(e) => setPortOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
+                  <>
+                  <div className="flex items-center justify-end mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditMode((prev) => ({ ...prev, port: !prev.port }))}
+                      style={{ backgroundColor: t.soft, color: t.primary }}
+                      className="px-3 py-1 rounded-lg text-[11px] font-semibold hover:opacity-85 transition"
+                    >
+                      {editMode.port ? "Ver formateado" : "Editar texto"}
+                    </button>
+                  </div>
+                  {editMode.port ? (
+                    <textarea rows={15} value={portOutput} onChange={(e) => setPortOutput(e.target.value)} style={{ backgroundColor: t.inputBg, borderColor: t.border, color: t.text }} className="w-full p-4 rounded-2xl border text-[13.5px] leading-relaxed outline-none" />
+                  ) : (
+                    <div
+                      style={{ backgroundColor: t.bg, borderColor: t.border, color: t.text }}
+                      className="w-full p-4 rounded-xl border"
+                    >
+                      <MarkdownView
+                        content={portOutput}
+                        primaryColor={t.primary}
+                        borderColor={t.border}
+                        softBg={t.soft}
+                        mutedColor={t.muted}
+                      />
+                    </div>
+                  )}
+                </>
                   <WebSourcesList sources={portSources} />
                 </div>
               )}
